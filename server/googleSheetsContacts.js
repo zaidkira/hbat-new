@@ -75,8 +75,7 @@ async function getGoogleClients() {
   });
 
   return {
-    sheets: google.sheets({ version: 'v4', auth: oauth2Client }),
-    gmail: google.gmail({ version: 'v1', auth: oauth2Client })
+    sheets: google.sheets({ version: 'v4', auth: oauth2Client })
   };
 }
 
@@ -169,8 +168,6 @@ async function addContact(contactData) {
     
     console.log('Contact added to Google Sheets:', contactData.name);
     
-    await sendEmailNotification(contactData);
-    
     return { 
       success: true, 
       message: 'Contact enregistré avec succès',
@@ -183,60 +180,6 @@ async function addContact(contactData) {
   }
 }
 
-async function sendEmailNotification(contactData) {
-  try {
-    const { gmail } = await getGoogleClients();
-    
-    const userInfo = await gmail.users.getProfile({ userId: 'me' });
-    const userEmail = userInfo.data.emailAddress;
-    
-    const subject = `Nouveau contact H-BAT: ${contactData.name}`;
-    const body = `
-Nouveau contact reçu sur le site H-BAT Rénovation
-
-Informations du contact:
-------------------------
-Nom: ${contactData.name}
-Email: ${contactData.email}
-Téléphone: ${contactData.phone}
-Type de client: ${contactData.clientType || 'particulier'}
-Sujet: ${contactData.subject || 'Non spécifié'}
-
-Message:
-${contactData.message || 'Aucun message'}
-
-------------------------
-Date: ${new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' })}
-    `.trim();
-    
-    const message = [
-      `From: ${userEmail}`,
-      `To: ${userEmail}`,
-      `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`,
-      'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8',
-      '',
-      body
-    ].join('\r\n');
-    
-    const encodedMessage = Buffer.from(message)
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-    
-    await gmail.users.messages.send({
-      userId: 'me',
-      resource: { raw: encodedMessage }
-    });
-    
-    console.log('Email notification sent to:', userEmail);
-    return { success: true };
-  } catch (error) {
-    console.error('Error sending email notification:', error.message);
-    return { success: false, message: error.message };
-  }
-}
 
 async function getContacts() {
   try {

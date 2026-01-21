@@ -5,9 +5,9 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ## Recent Changes
 - **2026-01-21**: Hybrid database architecture
-  - **Google Sheets** for contacts (primary storage) with automatic email notifications
+  - **Google Sheets** for contacts (primary storage)
   - **MongoDB** for realizations, news, actualites, and avis
-  - Email notification sent to Gmail when new contact is submitted
+  - Contacts are automatically saved to a Google Sheets spreadsheet in your Drive
 
 ## Architecture
 
@@ -20,7 +20,7 @@ A French facade renovation company website with contact forms, testimonials, new
 ### Backend (Express)
 - **Port**: 3001 (proxied via Vite)
 - **Database**: 
-  - **Google Sheets** for contacts (with email notifications via Gmail API)
+  - **Google Sheets** for contacts
   - **MongoDB** (Atlas) for other data
 
 ### API Endpoints
@@ -45,12 +45,39 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
-- Google Sheets and Gmail use Replit's built-in connector (no manual API key needed)
+- Google Sheets uses Replit's built-in connector (no manual API key needed)
 
-## Email Notifications
-When a new contact is submitted:
-1. Contact is saved to Google Sheets
-2. Email notification is automatically sent to the Gmail account connected to Google Sheets
+## Email Notifications Setup (Optional)
+To receive email notifications when a new contact is submitted, add a Google Apps Script to your contacts spreadsheet:
+
+1. Open your contacts spreadsheet in Google Drive
+2. Go to Extensions > Apps Script
+3. Paste this code:
+
+```javascript
+function onEdit(e) {
+  var sheet = e.source.getActiveSheet();
+  if (sheet.getName() === 'Contacts') {
+    var row = e.range.getRow();
+    if (row > 1) {
+      var data = sheet.getRange(row, 1, 1, 9).getValues()[0];
+      var email = Session.getActiveUser().getEmail();
+      var subject = 'Nouveau contact H-BAT: ' + data[2];
+      var body = 'Nouveau contact reçu:\\n\\n' +
+        'Nom: ' + data[2] + '\\n' +
+        'Email: ' + data[3] + '\\n' +
+        'Téléphone: ' + data[4] + '\\n' +
+        'Type: ' + data[5] + '\\n' +
+        'Sujet: ' + data[6] + '\\n' +
+        'Message: ' + data[7];
+      MailApp.sendEmail(email, subject, body);
+    }
+  }
+}
+```
+
+4. Save and authorize the script
+5. Go to Triggers (clock icon) and add a trigger for "onEdit"
 
 ## Backup System
 - **Automatic**: Daily backup of MongoDB data runs every 24 hours

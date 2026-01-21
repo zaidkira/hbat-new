@@ -372,8 +372,8 @@ app.get('/api/backup/export', async (req, res) => {
   try {
     const database = await connectDB();
     
-    const [contacts, avis, news, realizations, actualites] = await Promise.all([
-      database.collection('contacts').find({}).toArray(),
+    const [contactsResult, avis, news, realizations, actualites] = await Promise.all([
+      getContacts().catch(() => ({ contacts: [] })),
       database.collection('avis').find({}).toArray(),
       database.collection('news').find({}).toArray(),
       database.collection('realizations').find({}).toArray(),
@@ -383,7 +383,14 @@ app.get('/api/backup/export', async (req, res) => {
     res.json({
       success: true,
       exportDate: new Date().toISOString(),
-      data: { contacts, avis, news, realizations, actualites }
+      data: { 
+        contacts: contactsResult.contacts || [],
+        avis, 
+        news, 
+        realizations, 
+        actualites 
+      },
+      note: 'Contacts are stored in Google Sheets'
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
