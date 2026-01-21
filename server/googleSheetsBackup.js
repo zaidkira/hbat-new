@@ -1,8 +1,32 @@
 const { google } = require('googleapis');
+const fs = require('fs');
+const path = require('path');
 
-const SPREADSHEET_ID = '1stKGtp-uLfV-NHBtACtl3eGLWEOwmZp9U5XwuZDc2l4';
+const SPREADSHEET_CONFIG_FILE = path.join(__dirname, 'spreadsheet-config.json');
 
 let connectionSettings = null;
+let cachedSpreadsheetId = null;
+
+function loadSpreadsheetId() {
+  try {
+    if (fs.existsSync(SPREADSHEET_CONFIG_FILE)) {
+      const config = JSON.parse(fs.readFileSync(SPREADSHEET_CONFIG_FILE, 'utf8'));
+      return config.spreadsheetId;
+    }
+  } catch (error) {
+    console.error('Error loading spreadsheet config:', error.message);
+  }
+  return null;
+}
+
+function saveSpreadsheetId(spreadsheetId) {
+  try {
+    fs.writeFileSync(SPREADSHEET_CONFIG_FILE, JSON.stringify({ spreadsheetId }, null, 2));
+    console.log('Spreadsheet ID saved:', spreadsheetId);
+  } catch (error) {
+    console.error('Error saving spreadsheet config:', error.message);
+  }
+}
 
 async function getAccessToken() {
   if (connectionSettings && connectionSettings.settings?.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
@@ -57,6 +81,54 @@ async function getGoogleSheetsClient() {
   }
 }
 
+async function getOrCreateSpreadsheet(sheets) {
+  if (cachedSpreadsheetId) {
+    try {
+      await sheets.spreadsheets.get({ spreadsheetId: cachedSpreadsheetId });
+      return cachedSpreadsheetId;
+    } catch (error) {
+      console.log('Cached spreadsheet not accessible, will create new one');
+      cachedSpreadsheetId = null;
+    }
+  }
+
+  const savedId = loadSpreadsheetId();
+  if (savedId) {
+    try {
+      await sheets.spreadsheets.get({ spreadsheetId: savedId });
+      cachedSpreadsheetId = savedId;
+      return savedId;
+    } catch (error) {
+      console.log('Saved spreadsheet not accessible, will create new one');
+    }
+  }
+
+  console.log('Creating new backup spreadsheet...');
+  const response = await sheets.spreadsheets.create({
+    resource: {
+      properties: {
+        title: 'H-BAT Rénovation - Backup Data'
+      },
+      sheets: [
+        { properties: { title: 'Contacts_Backup' } },
+        { properties: { title: 'Avis_Backup' } },
+        { properties: { title: 'News_Backup' } },
+        { properties: { title: 'Realizations_Backup' } },
+        { properties: { title: 'Actualites_Backup' } }
+      ]
+    }
+  });
+
+  const newSpreadsheetId = response.data.spreadsheetId;
+  console.log('Created new spreadsheet:', newSpreadsheetId);
+  console.log('Spreadsheet URL: https://docs.google.com/spreadsheets/d/' + newSpreadsheetId);
+  
+  saveSpreadsheetId(newSpreadsheetId);
+  cachedSpreadsheetId = newSpreadsheetId;
+  
+  return newSpreadsheetId;
+}
+
 async function backupToGoogleSheets(db) {
   const sheets = await getGoogleSheetsClient();
   if (!sheets) {
@@ -65,6 +137,8 @@ async function backupToGoogleSheets(db) {
   }
   
   try {
+    const spreadsheetId = await getOrCreateSpreadsheet(sheets);
+    
     const [contacts, avis, news, realizations, actualites] = await Promise.all([
       db.collection('contacts').find({}).toArray(),
       db.collection('avis').find({}).toArray(),
@@ -73,26 +147,28 @@ async function backupToGoogleSheets(db) {
       db.collection('actualites').find({}).toArray()
     ]);
     
-    await backupCollection(sheets, 'Contacts_Backup', contacts, ['Timestamp', 'Name', 'Email', 'Phone', 'ClientType', 'Subject', 'Message', 'Status']);
-    await backupCollection(sheets, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status']);
-    await backupCollection(sheets, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
-    await backupCollection(sheets, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location']);
-    await backupCollection(sheets, 'Actualites_Backup', actualites, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
+    await backupCollection(sheets, spreadsheetId, 'Contacts_Backup', contacts, ['Timestamp', 'Name', 'Email', 'Phone', 'ClientType', 'Subject', 'Message', 'Status']);
+    await backupCollection(sheets, spreadsheetId, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status']);
+    await backupCollection(sheets, spreadsheetId, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
+    await backupCollection(sheets, spreadsheetId, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location']);
+    await backupCollection(sheets, spreadsheetId, 'Actualites_Backup', actualites, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
     
     console.log('Google Sheets backup completed successfully');
-    return { success: true, message: 'Backup completed' };
+    return { 
+      success: true, 
+      message: 'Backup completed',
+      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + spreadsheetId
+    };
   } catch (error) {
     console.error('Google Sheets backup error:', error.message);
     return { success: false, message: error.message };
   }
 }
 
-async function backupCollection(sheets, sheetName, data, headers) {
-  if (!data || data.length === 0) return;
-  
+async function backupCollection(sheets, spreadsheetId, sheetName, data, headers) {
   try {
     const existingSheets = await sheets.spreadsheets.get({
-      spreadsheetId: SPREADSHEET_ID
+      spreadsheetId: spreadsheetId
     });
     
     const sheetExists = existingSheets.data.sheets.some(
@@ -101,7 +177,7 @@ async function backupCollection(sheets, sheetName, data, headers) {
     
     if (!sheetExists) {
       await sheets.spreadsheets.batchUpdate({
-        spreadsheetId: SPREADSHEET_ID,
+        spreadsheetId: spreadsheetId,
         resource: {
           requests: [{
             addSheet: { properties: { title: sheetName } }
@@ -111,7 +187,7 @@ async function backupCollection(sheets, sheetName, data, headers) {
     }
     
     await sheets.spreadsheets.values.clear({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: spreadsheetId,
       range: `${sheetName}!A:Z`
     });
     
@@ -126,7 +202,7 @@ async function backupCollection(sheets, sheetName, data, headers) {
     });
     
     await sheets.spreadsheets.values.update({
-      spreadsheetId: SPREADSHEET_ID,
+      spreadsheetId: spreadsheetId,
       range: `${sheetName}!A1`,
       valueInputOption: 'RAW',
       resource: {
@@ -137,6 +213,7 @@ async function backupCollection(sheets, sheetName, data, headers) {
     console.log(`Backed up ${data.length} items to ${sheetName}`);
   } catch (error) {
     console.error(`Error backing up ${sheetName}:`, error.message);
+    throw error;
   }
 }
 
