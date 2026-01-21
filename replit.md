@@ -46,7 +46,7 @@ A French facade renovation company website with contact forms, testimonials, new
 - **Automatic**: Daily backup runs automatically every 24 hours (first backup 1 minute after server start)
 - **Manual**: Use the "Sauvegarder maintenant" button in the admin dashboard
 - **Status**: `/api/backup/status` endpoint shows last backup time and next scheduled backup
-- Data is synced to Google Sheets spreadsheet ID: `1stKGtp-uLfV-NHBtACtl3eGLWEOwmZp9U5XwuZDc2l4`
+- Data is synced to Google Sheets (spreadsheet created automatically in your Google Drive)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
@@ -64,5 +64,5 @@ npm run build  # Build for production
 ```
 
 ## Admin Dashboard
-- URL: /admin
-- Default credentials: admin / hbat2024
+- URL: /#habib
+- Default credentials: Use email + password (hbatyesserhabib@mehdi)
