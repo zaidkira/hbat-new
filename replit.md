@@ -42,6 +42,12 @@ A French facade renovation company website with contact forms, testimonials, new
 - `MONGODB_URI` - MongoDB connection string (required)
 - Google Sheets backup uses Replit's built-in Google Sheets connector (no manual API key needed)
 
+## Backup System
+- **Automatic**: Daily backup runs automatically every 24 hours (first backup 1 minute after server start)
+- **Manual**: Use the "Sauvegarder maintenant" button in the admin dashboard
+- **Status**: `/api/backup/status` endpoint shows last backup time and next scheduled backup
+- Data is synced to Google Sheets spreadsheet ID: `1stKGtp-uLfV-NHBtACtl3eGLWEOwmZp9U5XwuZDc2l4`
+
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
 1. Go to MongoDB Atlas dashboard

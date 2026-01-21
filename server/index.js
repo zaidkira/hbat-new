@@ -431,16 +431,65 @@ app.post('/api/backup/google-sheets', async (req, res) => {
     const { backupToGoogleSheets } = require('./googleSheetsBackup');
     const database = await connectDB();
     const result = await backupToGoogleSheets(database);
+    if (result.success) {
+      lastBackupTime = new Date();
+    }
     res.json(result);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
+let lastBackupTime = null;
+let backupInterval = null;
+let scheduledBackupActive = false;
+
+async function runScheduledBackup() {
+  try {
+    const database = await connectDB();
+    const { backupToGoogleSheets } = require('./googleSheetsBackup');
+    const result = await backupToGoogleSheets(database);
+    if (result.success) {
+      lastBackupTime = new Date();
+      console.log('Scheduled backup completed at', lastBackupTime.toISOString());
+    } else {
+      console.error('Scheduled backup failed:', result.message);
+    }
+  } catch (error) {
+    console.error('Scheduled backup error:', error.message);
+  }
+}
+
+function startScheduledBackups() {
+  const BACKUP_INTERVAL = 24 * 60 * 60 * 1000;
+  
+  setTimeout(() => {
+    runScheduledBackup();
+    backupInterval = setInterval(runScheduledBackup, BACKUP_INTERVAL);
+    scheduledBackupActive = true;
+  }, 60000);
+  
+  scheduledBackupActive = true;
+  console.log('Scheduled daily backup enabled');
+}
+
+app.get('/api/backup/status', (req, res) => {
+  const BACKUP_INTERVAL = 24 * 60 * 60 * 1000;
+  res.json({
+    success: true,
+    lastBackup: lastBackupTime ? lastBackupTime.toISOString() : null,
+    scheduledBackupEnabled: scheduledBackupActive,
+    nextBackup: lastBackupTime 
+      ? new Date(lastBackupTime.getTime() + BACKUP_INTERVAL).toISOString()
+      : 'Première sauvegarde dans ~1 minute'
+  });
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`API Server running on port ${PORT}`);
   connectDB().then(() => {
     console.log('Database ready');
+    startScheduledBackups();
   }).catch(err => {
     console.error('MongoDB connection failed, will retry on requests:', err.message);
   });

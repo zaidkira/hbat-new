@@ -96,6 +96,15 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     contacts: 0
   });
 
+  // Backup state
+  const [backupStatus, setBackupStatus] = useState<{
+    lastBackup: string | null;
+    scheduledBackupEnabled: boolean;
+    nextBackup: string;
+  } | null>(null);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   const API_BASE = '/api';
 
   useEffect(() => {
@@ -111,6 +120,45 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     loadNewsArticles();
     loadActualites();
     loadContactSubmissions();
+    loadBackupStatus();
+  };
+
+  const loadBackupStatus = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/backup/status`);
+      const result = await response.json();
+      if (result.success) {
+        setBackupStatus({
+          lastBackup: result.lastBackup,
+          scheduledBackupEnabled: result.scheduledBackupEnabled,
+          nextBackup: result.nextBackup
+        });
+      }
+    } catch (error) {
+      console.error('Error loading backup status:', error);
+    }
+  };
+
+  const handleManualBackup = async () => {
+    setIsBackingUp(true);
+    setBackupMessage(null);
+    try {
+      const response = await fetch(`${API_BASE}/backup/google-sheets`, {
+        method: 'POST'
+      });
+      const result = await response.json();
+      if (result.success) {
+        setBackupMessage({ type: 'success', text: 'Sauvegarde vers Google Sheets réussie !' });
+        loadBackupStatus();
+      } else {
+        setBackupMessage({ type: 'error', text: result.message || 'Erreur lors de la sauvegarde' });
+      }
+    } catch (error) {
+      setBackupMessage({ type: 'error', text: 'Erreur de connexion au serveur' });
+    } finally {
+      setIsBackingUp(false);
+      setTimeout(() => setBackupMessage(null), 5000);
+    }
   };
 
   // Calculate statistics whenever data changes
@@ -942,6 +990,61 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             </div>
           </Card>
         </div>
+
+        {/* Google Sheets Backup Section */}
+        <Card className="p-4 sm:p-6 mb-6 bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-200">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-12 h-12 bg-emerald-600 rounded-lg flex items-center justify-center flex-shrink-0">
+                <FileSpreadsheet className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-emerald-900">Sauvegarde Google Sheets</h3>
+                <p className="text-sm text-emerald-700">
+                  {backupStatus?.scheduledBackupEnabled 
+                    ? 'Sauvegarde automatique activée (quotidienne)'
+                    : 'Sauvegarde manuelle uniquement'}
+                </p>
+                {backupStatus?.lastBackup && (
+                  <p className="text-xs text-emerald-600 mt-1">
+                    Dernière sauvegarde: {new Date(backupStatus.lastBackup).toLocaleString('fr-FR')}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-2 w-full sm:w-auto">
+              <Button
+                onClick={handleManualBackup}
+                disabled={isBackingUp}
+                className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {isBackingUp ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Sauvegarde...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-4 h-4 mr-2" />
+                    Sauvegarder maintenant
+                  </>
+                )}
+              </Button>
+              {backupMessage && (
+                <div className={`flex items-center gap-2 text-sm ${
+                  backupMessage.type === 'success' ? 'text-emerald-700' : 'text-red-600'
+                }`}>
+                  {backupMessage.type === 'success' ? (
+                    <CheckCircle className="w-4 h-4" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4" />
+                  )}
+                  {backupMessage.text}
+                </div>
+              )}
+            </div>
+          </div>
+        </Card>
 
         {/* Tabs */}
         <Tabs defaultValue="realizations" className="space-y-4 sm:space-y-6">
