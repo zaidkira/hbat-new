@@ -110,7 +110,7 @@ async function getOrCreateSpreadsheet(sheets) {
         title: 'H-BAT Rénovation - Backup Data'
       },
       sheets: [
-        { properties: { title: 'Contacts_Backup' } },
+        { properties: { title: 'Contacts' } },
         { properties: { title: 'Avis_Backup' } },
         { properties: { title: 'News_Backup' } },
         { properties: { title: 'Realizations_Backup' } },
@@ -139,23 +139,31 @@ async function backupToGoogleSheets(db) {
   try {
     const spreadsheetId = await getOrCreateSpreadsheet(sheets);
     
-    const [avis, news, realizations, actualites] = await Promise.all([
+    const [contacts, avis, news, realizations, actualites] = await Promise.all([
+      db.collection('contacts').find({}).toArray(),
       db.collection('avis').find({}).toArray(),
       db.collection('news').find({}).toArray(),
       db.collection('realizations').find({}).toArray(),
       db.collection('actualites').find({}).toArray()
     ]);
     
-    await backupCollection(sheets, spreadsheetId, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status']);
-    await backupCollection(sheets, spreadsheetId, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
-    await backupCollection(sheets, spreadsheetId, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location']);
-    await backupCollection(sheets, spreadsheetId, 'Actualites_Backup', actualites, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
+    await backupCollection(sheets, spreadsheetId, 'Contacts', contacts, ['Timestamp', 'Name', 'Email', 'Phone', 'ClientType', 'Subject', 'Message', 'Status'], true);
+    await backupCollection(sheets, spreadsheetId, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status'], false);
+    await backupCollection(sheets, spreadsheetId, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl'], false);
+    await backupCollection(sheets, spreadsheetId, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location'], false);
+    await backupCollection(sheets, spreadsheetId, 'Actualites_Backup', actualites, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl'], false);
+    
+    if (contacts.length > 0) {
+      await db.collection('contacts').deleteMany({});
+      console.log(`Deleted ${contacts.length} contacts from MongoDB after backup`);
+    }
     
     console.log('Google Sheets backup completed successfully');
     return { 
       success: true, 
-      message: 'Backup completed',
-      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + spreadsheetId
+      message: `Backup terminé. ${contacts.length} contacts transférés vers Google Sheets et supprimés de MongoDB.`,
+      spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + spreadsheetId,
+      contactsTransferred: contacts.length
     };
   } catch (error) {
     console.error('Google Sheets backup error:', error.message);
@@ -163,7 +171,7 @@ async function backupToGoogleSheets(db) {
   }
 }
 
-async function backupCollection(sheets, spreadsheetId, sheetName, data, headers) {
+async function backupCollection(sheets, spreadsheetId, sheetName, data, headers, appendMode = false) {
   try {
     const existingSheets = await sheets.spreadsheets.get({
       spreadsheetId: spreadsheetId
@@ -182,33 +190,59 @@ async function backupCollection(sheets, spreadsheetId, sheetName, data, headers)
           }]
         }
       });
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: spreadsheetId,
+        range: `${sheetName}!A1`,
+        valueInputOption: 'RAW',
+        resource: { values: [headers] }
+      });
     }
     
-    await sheets.spreadsheets.values.clear({
-      spreadsheetId: spreadsheetId,
-      range: `${sheetName}!A:Z`
-    });
-    
-    const rows = data.map(item => {
-      return headers.map(header => {
-        const key = header.toLowerCase().replace(/\s/g, '');
-        if (key === 'timestamp') return item.createdAt ? new Date(item.createdAt).toISOString() : '';
-        if (key === 'imageurl') return item.imageUrl || '';
-        if (key === 'clienttype') return item.clientType || '';
-        return item[key] || item[header] || '';
+    if (!appendMode) {
+      await sheets.spreadsheets.values.clear({
+        spreadsheetId: spreadsheetId,
+        range: `${sheetName}!A:Z`
       });
-    });
-    
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: spreadsheetId,
-      range: `${sheetName}!A1`,
-      valueInputOption: 'RAW',
-      resource: {
-        values: [headers, ...rows]
+      
+      const rows = data.map(item => {
+        return headers.map(header => {
+          const key = header.toLowerCase().replace(/\s/g, '');
+          if (key === 'timestamp') return item.createdAt ? new Date(item.createdAt).toISOString() : '';
+          if (key === 'imageurl') return item.imageUrl || '';
+          if (key === 'clienttype') return item.clientType || '';
+          return item[key] || item[header] || '';
+        });
+      });
+      
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: spreadsheetId,
+        range: `${sheetName}!A1`,
+        valueInputOption: 'RAW',
+        resource: { values: [headers, ...rows] }
+      });
+    } else {
+      if (data.length > 0) {
+        const rows = data.map(item => {
+          return headers.map(header => {
+            const key = header.toLowerCase().replace(/\s/g, '');
+            if (key === 'timestamp') return item.createdAt ? new Date(item.createdAt).toISOString() : '';
+            if (key === 'imageurl') return item.imageUrl || '';
+            if (key === 'clienttype') return item.clientType || '';
+            return item[key] || item[header] || '';
+          });
+        });
+        
+        await sheets.spreadsheets.values.append({
+          spreadsheetId: spreadsheetId,
+          range: `${sheetName}!A:H`,
+          valueInputOption: 'RAW',
+          insertDataOption: 'INSERT_ROWS',
+          resource: { values: rows }
+        });
       }
-    });
+    }
     
-    console.log(`Backed up ${data.length} items to ${sheetName}`);
+    console.log(`Backed up ${data.length} items to ${sheetName}${appendMode ? ' (append mode)' : ''}`);
   } catch (error) {
     console.error(`Error backing up ${sheetName}:`, error.message);
     throw error;

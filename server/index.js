@@ -27,6 +27,7 @@ async function connectDB() {
     db = client.db(DB_NAME);
     console.log('Connected to MongoDB');
     
+    await db.collection('contacts').createIndex({ createdAt: -1 });
     await db.collection('avis').createIndex({ createdAt: -1 });
     await db.collection('news').createIndex({ createdAt: -1 });
     await db.collection('realizations').createIndex({ createdAt: -1 });
@@ -43,18 +44,34 @@ app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'Server is running', database: db ? 'connected' : 'disconnected' });
 });
 
-const { addContact, getContacts, deleteContact } = require('./googleSheetsContacts');
-
 app.post('/api/contacts', async (req, res) => {
   try {
+    const database = await connectDB();
     const { name, email, phone, clientType, subject, message } = req.body;
     
     if (!name || !email || !phone) {
-      return res.status(400).json({ success: false, message: 'Champs requis manquants' });
+      return res.status(400).json({ success: false, message: 'Missing required fields' });
     }
     
-    const result = await addContact({ name, email, phone, clientType, subject, message });
-    res.json(result);
+    const contact = {
+      name,
+      email,
+      phone,
+      clientType: clientType || 'particulier',
+      subject: subject || '',
+      message: message || '',
+      status: 'new',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    
+    const result = await database.collection('contacts').insertOne(contact);
+    
+    res.json({ 
+      success: true, 
+      message: 'Contact saved successfully',
+      id: result.insertedId
+    });
   } catch (error) {
     console.error('Error saving contact:', error);
     res.status(500).json({ success: false, message: error.message });
@@ -63,8 +80,26 @@ app.post('/api/contacts', async (req, res) => {
 
 app.get('/api/contacts', async (req, res) => {
   try {
-    const result = await getContacts();
-    res.json(result);
+    const database = await connectDB();
+    const contacts = await database.collection('contacts')
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray();
+    
+    const formattedContacts = contacts.map(c => ({
+      id: c._id.toString(),
+      name: c.name,
+      email: c.email,
+      phone: c.phone,
+      clientType: c.clientType,
+      subject: c.subject,
+      message: c.message,
+      status: c.status,
+      date: c.createdAt.toISOString(),
+      dateFormatted: new Date(c.createdAt).toLocaleString('fr-FR')
+    }));
+    
+    res.json({ success: true, contacts: formattedContacts, count: formattedContacts.length });
   } catch (error) {
     console.error('Error fetching contacts:', error);
     res.status(500).json({ success: false, message: error.message });
@@ -73,8 +108,9 @@ app.get('/api/contacts', async (req, res) => {
 
 app.delete('/api/contacts/:id', async (req, res) => {
   try {
-    const result = await deleteContact(req.params.id);
-    res.json(result);
+    const database = await connectDB();
+    await database.collection('contacts').deleteOne({ _id: new ObjectId(req.params.id) });
+    res.json({ success: true, message: 'Contact deleted' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -372,8 +408,8 @@ app.get('/api/backup/export', async (req, res) => {
   try {
     const database = await connectDB();
     
-    const [contactsResult, avis, news, realizations, actualites] = await Promise.all([
-      getContacts().catch(() => ({ contacts: [] })),
+    const [contacts, avis, news, realizations, actualites] = await Promise.all([
+      database.collection('contacts').find({}).toArray(),
       database.collection('avis').find({}).toArray(),
       database.collection('news').find({}).toArray(),
       database.collection('realizations').find({}).toArray(),
@@ -383,14 +419,7 @@ app.get('/api/backup/export', async (req, res) => {
     res.json({
       success: true,
       exportDate: new Date().toISOString(),
-      data: { 
-        contacts: contactsResult.contacts || [],
-        avis, 
-        news, 
-        realizations, 
-        actualites 
-      },
-      note: 'Contacts are stored in Google Sheets'
+      data: { contacts, avis, news, realizations, actualites }
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
