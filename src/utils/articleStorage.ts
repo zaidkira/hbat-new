@@ -253,37 +253,31 @@ export function clearAllArticles(): void {
 }
 
 
-const CONTENT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPwQocRuhbdW08JYqIB4djFEa_NSxiTae7cqagcZ4t0WGxSM5GJOYk8IJiugzbom16Dg/exec';
+const API_BASE = '/api';
 
-/**
- * Fetch news from Google Sheet
- */
 export async function fetchNews(): Promise<StoredArticle[]> {
   try {
-    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getNews`);
+    const response = await fetch(`${API_BASE}/news`);
     const result = await response.json();
 
     if (result.success && result.news) {
-      const sheetNews: StoredArticle[] = result.news.map((item: any) => ({
-        id: item.id || `news-${Date.now()}`,
+      const news: StoredArticle[] = result.news.map((item: any) => ({
+        id: item.id,
         title: item.title,
         description: item.description,
         category: item.category || 'ravalement',
         date: item.date,
-        imageUrl: item.image,
+        imageUrl: item.imageUrl || item.image,
         source: 'Admin',
         published: true,
         publishedDate: item.date,
         createdAt: new Date().toISOString()
       }));
 
-      // Merge with local storage to keep manually added items if any (optional policy)
-      // For now, let's rely on server as truth for "Admin" source items
       const currentLocal = getAllStoredArticles();
       const nonAdminItems = currentLocal.filter(a => a.source !== 'Admin');
-      const newAllItems = [...nonAdminItems, ...sheetNews];
+      const newAllItems = [...nonAdminItems, ...news];
 
-      // Sort
       newAllItems.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(newAllItems));
@@ -296,53 +290,47 @@ export async function fetchNews(): Promise<StoredArticle[]> {
   }
 }
 
-/**
- * Fetch realisations from Google Sheet
- */
 export async function fetchRealisations(): Promise<any[]> {
   try {
-    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getRealisations`);
+    const response = await fetch(`${API_BASE}/realizations`);
     const result = await response.json();
 
-    if (result.success && result.realisations) {
-      const sheetRealisations = result.realisations.map((item: any) => ({
+    if (result.success && result.realizations) {
+      const realizations = result.realizations.map((item: any) => ({
         id: item.id,
         title: item.title,
         location: item.location,
-        image: item.image,
+        image: item.imageUrl,
         date: item.date
       }));
 
-      localStorage.setItem('hbat-realizations', JSON.stringify(sheetRealisations));
-      return sheetRealisations;
+      localStorage.setItem('hbat-realizations', JSON.stringify(realizations));
+      return realizations;
     }
     return JSON.parse(localStorage.getItem('hbat-realizations') || '[]');
   } catch (error) {
-    console.error('Error fetching realisations:', error);
+    console.error('Error fetching realizations:', error);
     return JSON.parse(localStorage.getItem('hbat-realizations') || '[]');
   }
 }
 
-/**
- * Fetch actualites from Google Sheet
- */
 export async function fetchActualites(): Promise<any[]> {
   try {
-    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getActualites`);
+    const response = await fetch(`${API_BASE}/actualites`);
     const result = await response.json();
 
     if (result.success && result.actualites) {
-      const sheetActualites = result.actualites.map((item: any) => ({
+      const actualites = result.actualites.map((item: any) => ({
         id: item.id,
         title: item.title,
         description: item.description,
-        location: item.location,
-        image: item.image,
+        location: item.location || '',
+        image: item.imageUrl,
         date: item.date
       }));
 
-      localStorage.setItem('hbat-actualites', JSON.stringify(sheetActualites));
-      return sheetActualites;
+      localStorage.setItem('hbat-actualites', JSON.stringify(actualites));
+      return actualites;
     }
     return JSON.parse(localStorage.getItem('hbat-actualites') || '[]');
   } catch (error) {

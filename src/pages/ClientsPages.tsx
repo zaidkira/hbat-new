@@ -14,22 +14,19 @@ export function ClientsOverviewPage({ onNavigate }: ClientsPageProps) {
   const [avis, setAvis] = useState<any[]>([]);
   const [loadingAvis, setLoadingAvis] = useState(true);
 
-  // Fetch avis from Google Sheet
   useEffect(() => {
     const fetchAvis = async () => {
       setLoadingAvis(true);
       try {
-        const scriptURL = 'https://script.google.com/macros/s/AKfycbyDykHnhPs-iEYJfFTMFRVOLehs3jjv1HUH4PFakoZBazo_HHxvPnGvecFPPPt4i6K_/exec?type=getAvis';
-        
-        const response = await fetch(scriptURL);
+        const response = await fetch('/api/avis');
         const result = await response.json();
         
         if (result.success && result.avis) {
           setAvis(result.avis);
-          console.log('✅ Avis chargés:', result.avis.length);
+          console.log('Avis loaded:', result.avis.length);
         }
       } catch (error) {
-        console.error('Erreur lors du chargement des avis:', error);
+        console.error('Error loading avis:', error);
       } finally {
         setLoadingAvis(false);
       }

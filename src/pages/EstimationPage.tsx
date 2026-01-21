@@ -8,8 +8,6 @@ import { SEOHead } from '../components/SEOHead';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
 import { Checkbox } from '../components/ui/checkbox';
-// Google Apps Script URL (same as ContactPage)
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbypWhmTwe3RoQRTpd7AUci6jrmpTFz-ON47xyjxmsaE_7zb-kVQBzDBmyIwueMV_Vll/exec';
 import { 
   Calculator, 
   Home, 

@@ -96,11 +96,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     contacts: 0
   });
 
-  // Google Apps Script URLs
-  // Contact submissions (Sheet 1)
-  const CONTACTS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPwQocRuhbdW08JYqIB4djFEa_NSxiTae7cqagcZ4t0WGxSM5GJOYk8IJiugzbom16Dg/exec';
-  // Content: Realisations, News, Actualites (Sheet 2)
-  const CONTENT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPwQocRuhbdW08JYqIB4djFEa_NSxiTae7cqagcZ4t0WGxSM5GJOYk8IJiugzbom16Dg/exec';
+  const API_BASE = '/api';
 
   useEffect(() => {
     // Check if already authenticated
@@ -184,37 +180,32 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     a.description.toLowerCase().includes(searchActualites.toLowerCase())
   );
 
-  // News Management
   const loadNewsArticles = async () => {
-    // Load from local storage for immediate display
-    const stored = getAllStoredArticles();
-    if (stored.length > 0) {
-      setNewsArticles(stored.filter(article => article.source === 'Admin'));
-    }
-
-    // Load from server
     try {
-      console.log('📰 Loading news from Sheet...');
-      const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getNews`);
+      console.log('Loading news from MongoDB...');
+      const response = await fetch(`${API_BASE}/news`);
       const result = await response.json();
 
       if (result.success && result.news) {
-        const sheetNews = result.news.map((item: any) => ({
-          id: item.id || `news-${Date.now()}`,
+        const news = result.news.map((item: any) => ({
+          id: item.id,
           title: item.title,
           description: item.description,
           category: item.category || 'ravalement',
           date: item.date,
-          imageUrl: item.image,
+          imageUrl: item.imageUrl || item.image,
           source: 'Admin'
         }));
 
-        // Merge with local storage (server is truth)
-        setNewsArticles(sheetNews);
-        localStorage.setItem('hbat-articles', JSON.stringify(sheetNews));
+        setNewsArticles(news);
+        localStorage.setItem('hbat-articles', JSON.stringify(news));
       }
     } catch (e) {
       console.error('Error loading news:', e);
+      const stored = getAllStoredArticles();
+      if (stored.length > 0) {
+        setNewsArticles(stored.filter(article => article.source === 'Admin'));
+      }
     }
   };
 
@@ -285,28 +276,30 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
 
       loadNewsArticles(); // Refresh list from local
 
-      // Save to server - FIXED
-      const formData = new FormData();
-      formData.append('type', 'news');
-      formData.append('id', article.id);
-      formData.append('title', article.title);
-      formData.append('description', article.description);
-      formData.append('category', article.category);
-      formData.append('image', article.imageUrl); // Use 'image' field
-      formData.append('date', article.date);
+      const isEdit = !!editingNews;
+      const endpoint = isEdit ? `${API_BASE}/news/${article.id}` : `${API_BASE}/news`;
+      const method = isEdit ? 'PUT' : 'POST';
 
-      const response = await fetch(CONTENT_SCRIPT_URL, {
-        method: 'POST',
-        body: formData
+      const response = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: article.title,
+          description: article.description,
+          category: article.category,
+          imageUrl: article.imageUrl,
+          date: article.date
+        })
       });
 
       const data = await response.json();
 
       if (data.success) {
-        console.log('✅ Article saved to server');
+        console.log('Article saved to MongoDB');
+        loadNewsArticles();
       } else {
-        console.error('❌ Error saving to server:', data.message);
-        alert('Sauvegardé localement, mais erreur serveur: ' + data.message);
+        console.error('Error saving to server:', data.message);
+        alert('Erreur serveur: ' + data.message);
       }
 
       window.dispatchEvent(new CustomEvent('articleUpdated'));
@@ -352,39 +345,33 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     }
   };
 
-  // Realizations Management
   const loadRealizations = async () => {
-    // Load from local storage first
-    const stored = localStorage.getItem('hbat-realizations');
-    if (stored) {
-      try {
-        setRealizations(JSON.parse(stored));
-      } catch {
-        setRealizations([]);
-      }
-    } else {
-      setRealizations([]);
-    }
-
-    // Load from server
     try {
-      const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getRealisations`);
+      const response = await fetch(`${API_BASE}/realizations`);
       const result = await response.json();
 
-      if (result.success && result.realisations) {
-        const sheetRealisations = result.realisations.map((item: any) => ({
+      if (result.success && result.realizations) {
+        const realizations = result.realizations.map((item: any) => ({
           id: item.id,
           title: item.title,
           location: item.location,
-          image: item.image,
+          image: item.imageUrl,
           date: item.date
         }));
 
-        setRealizations(sheetRealisations);
-        localStorage.setItem('hbat-realizations', JSON.stringify(sheetRealisations));
+        setRealizations(realizations);
+        localStorage.setItem('hbat-realizations', JSON.stringify(realizations));
       }
     } catch (e) {
       console.error('Error loading realizations:', e);
+      const stored = localStorage.getItem('hbat-realizations');
+      if (stored) {
+        try {
+          setRealizations(JSON.parse(stored));
+        } catch {
+          setRealizations([]);
+        }
+      }
     }
   };
 
@@ -436,36 +423,37 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       updatedRealizations = [realization, ...realizations];
     }
 
-    // Optimistic update
     setRealizations(updatedRealizations);
     localStorage.setItem('hbat-realizations', JSON.stringify(updatedRealizations));
 
-    // Save to server - FIXED
-    const formData = new FormData();
-    formData.append('type', 'realisation');
-    formData.append('id', realization.id);
-    formData.append('title', realization.title);
-    formData.append('location', realization.location);
-    formData.append('image', realization.image);
-    formData.append('date', realization.date);
+    const isEdit = !!editingRealization;
+    const endpoint = isEdit ? `${API_BASE}/realizations/${realization.id}` : `${API_BASE}/realizations`;
+    const method = isEdit ? 'PUT' : 'POST';
 
     try {
-      const response = await fetch(CONTENT_SCRIPT_URL, {
-        method: 'POST',
-        body: formData
+      const response = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: realization.title,
+          location: realization.location,
+          imageUrl: realization.image,
+          description: ''
+        })
       });
 
       const result = await response.json();
 
       if (result.success) {
-        console.log('✅ Réalisation sauvegardée sur le serveur');
+        console.log('Realization saved to MongoDB');
+        loadRealizations();
       } else {
-        console.error('❌ Erreur serveur:', result.message);
-        alert('Sauvegardé localement, mais erreur serveur: ' + result.message);
+        console.error('Server error:', result.message);
+        alert('Erreur serveur: ' + result.message);
       }
     } catch (error) {
-      console.error('❌ Erreur réseau:', error);
-      alert('Sauvegardé localement, mais erreur réseau avec le serveur.');
+      console.error('Network error:', error);
+      alert('Erreur réseau avec le serveur.');
     }
 
     // Reset form
@@ -497,40 +485,34 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     }
   };
 
-  // Actualites Management
   const loadActualites = async () => {
-    // Load local
-    const stored = localStorage.getItem('hbat-actualites');
-    if (stored) {
-      try {
-        setActualites(JSON.parse(stored));
-      } catch {
-        setActualites([]);
-      }
-    } else {
-      setActualites([]);
-    }
-
-    // Load server
     try {
-      const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getActualites`);
+      const response = await fetch(`${API_BASE}/actualites`);
       const result = await response.json();
 
       if (result.success && result.actualites) {
-        const sheetActualites = result.actualites.map((item: any) => ({
+        const actualites = result.actualites.map((item: any) => ({
           id: item.id,
           title: item.title,
           description: item.description,
-          location: item.location,
-          image: item.image,
+          location: item.location || '',
+          image: item.imageUrl,
           date: item.date
         }));
 
-        setActualites(sheetActualites);
-        localStorage.setItem('hbat-actualites', JSON.stringify(sheetActualites));
+        setActualites(actualites);
+        localStorage.setItem('hbat-actualites', JSON.stringify(actualites));
       }
     } catch (e) {
       console.error('Error loading actualites:', e);
+      const stored = localStorage.getItem('hbat-actualites');
+      if (stored) {
+        try {
+          setActualites(JSON.parse(stored));
+        } catch {
+          setActualites([]);
+        }
+      }
     }
   };
 
@@ -583,37 +565,37 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       updatedActualites = [actualite, ...actualites];
     }
 
-    // Optimistic update
     setActualites(updatedActualites);
     localStorage.setItem('hbat-actualites', JSON.stringify(updatedActualites));
 
-    // Save to server - FIXED
-    const formData = new FormData();
-    formData.append('type', 'actualite');
-    formData.append('id', actualite.id);
-    formData.append('title', actualite.title);
-    formData.append('description', actualite.description);
-    formData.append('location', actualite.location);
-    formData.append('image', actualite.image);
-    formData.append('date', actualite.date);
+    const isEdit = !!editingActualite;
+    const endpoint = isEdit ? `${API_BASE}/actualites/${actualite.id}` : `${API_BASE}/actualites`;
+    const method = isEdit ? 'PUT' : 'POST';
 
     try {
-      const response = await fetch(CONTENT_SCRIPT_URL, {
-        method: 'POST',
-        body: formData
+      const response = await fetch(endpoint, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: actualite.title,
+          description: actualite.description,
+          imageUrl: actualite.image,
+          category: 'general'
+        })
       });
 
       const result = await response.json();
 
       if (result.success) {
-        console.log('✅ Actualité sauvegardée sur le serveur');
+        console.log('Actualite saved to MongoDB');
+        loadActualites();
       } else {
-        console.error('❌ Erreur serveur:', result.message);
-        alert('Sauvegardé localement, mais erreur serveur: ' + result.message);
+        console.error('Server error:', result.message);
+        alert('Erreur serveur: ' + result.message);
       }
     } catch (error) {
-      console.error('❌ Erreur réseau:', error);
-      alert('Sauvegardé localement, mais erreur réseau avec le serveur.');
+      console.error('Network error:', error);
+      alert('Erreur réseau avec le serveur.');
     }
 
     // Reset form
@@ -649,53 +631,18 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     }
   };
 
-  // Contact Submissions Management
   const loadContactSubmissions = async () => {
     setLoadingContacts(true);
     try {
-      console.log('🔄 Loading contact submissions from Google Sheets...');
-      console.log('📡 Contacts Script URL:', CONTACTS_SCRIPT_URL);
+      console.log('Loading contact submissions from MongoDB...');
 
-      // Try multiple endpoints - some scripts use different names
-      const endpoints = ['getContacts', 'getContactSubmissions', 'contacts'];
-      let contacts: ContactSubmission[] = [];
-      let lastError: string = '';
+      const response = await fetch(`${API_BASE}/contacts`);
+      const result = await response.json();
 
-      for (const endpoint of endpoints) {
-        try {
-          console.log(`🔍 Trying endpoint: ${endpoint}`);
-          const response = await fetch(`${CONTACTS_SCRIPT_URL}?type=${endpoint}`, {
-            method: 'GET',
-            mode: 'cors',
-            cache: 'no-cache'
-          });
+      if (result.success) {
+        let contacts = result.contacts || [];
+        console.log(`Found ${contacts.length} contacts`);
 
-          console.log('📨 Response status:', response.status);
-
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-          }
-
-          const result = await response.json();
-          console.log('📊 Response data:', result);
-
-          if (result.success) {
-            // Handle different response formats
-            contacts = result.contacts || result.data || result.submissions || [];
-            console.log(`✅ Found ${contacts.length} contacts via ${endpoint}`);
-            if (contacts.length > 0) break;
-          } else {
-            lastError = result.message || 'Unknown error';
-            console.warn(`⚠️ Endpoint ${endpoint} returned success: false`, result);
-          }
-        } catch (e: any) {
-          lastError = e.message || 'Network error';
-          console.error(`❌ Error with endpoint ${endpoint}:`, e);
-          continue;
-        }
-      }
-
-      if (contacts.length > 0) {
         // Sort by date (newest first)
         contacts.sort((a, b) => {
           const dateA = new Date(a.date || 0).getTime();
@@ -703,15 +650,13 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
           return dateB - dateA;
         });
         setContactSubmissions(contacts);
-        console.log(`✅ Successfully loaded ${contacts.length} contact submissions`);
+        console.log(`Successfully loaded ${contacts.length} contact submissions`);
       } else {
-        console.warn('⚠️ No contacts found. Last error:', lastError);
-        console.log('💡 Make sure your Google Apps Script has a getContacts endpoint.');
-        console.log('💡 See GOOGLE_SHEETS_SETUP.md for setup instructions.');
+        console.warn('No contacts found or error:', result.message);
         setContactSubmissions([]);
       }
     } catch (error: any) {
-      console.error('❌ Error fetching contact submissions:', error);
+      console.error('Error fetching contact submissions:', error);
       setContactSubmissions([]);
     } finally {
       setLoadingContacts(false);

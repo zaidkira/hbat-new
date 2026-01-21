@@ -47,33 +47,25 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
   });
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw1z_XTv8gDv12jOMJvj7wzu7VW3q2CGncEThssEIX5fFk67YQdFPwxk2ffZRNuQaw-Ew/exec';
- 
-  // Load testimonials on component mount
   useEffect(() => {
     loadAvisClients();
   }, []);
 
   const loadAvisClients = async () => {
     try {
-      console.log('🔄 Loading testimonials...');
-      const url = `${SCRIPT_URL}?type=getAvis`;
-
-      const response = await fetch(url);
-      console.log('📨 Response status:', response.status);
-
+      console.log('Loading testimonials from MongoDB...');
+      const response = await fetch('/api/avis');
       const result = await response.json();
-      console.log('📊 AvisClients result:', result);
 
       if (result.success) {
         setAvis(result.avis || []);
-        console.log('✅ Testimonials loaded:', result.avis?.length || 0);
+        console.log('Testimonials loaded:', result.avis?.length || 0);
       } else {
-        console.error('❌ Error loading testimonials:', result.message);
+        console.error('Error loading testimonials:', result.message);
         setAvis([]);
       }
     } catch (error) {
-      console.error('💥 Error loading testimonials:', error);
+      console.error('Error loading testimonials:', error);
       setAvis([]);
     } finally {
       setIsLoadingAvis(false);
@@ -91,34 +83,21 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
     setIsSubmittingRating(true);
 
     try {
-      console.log('⭐ Submitting rating:', ratingForm);
+      console.log('Submitting rating to MongoDB:', ratingForm);
 
-      const formPayload = new URLSearchParams();
-      formPayload.append('type', 'rating');
-      formPayload.append('rating', ratingForm.rating.toString());
-      formPayload.append('comment', ratingForm.comment);
-      formPayload.append('name', ratingForm.name || 'Anonymous');
-      formPayload.append('service', ratingForm.service);
-      formPayload.append('location', ratingForm.location);
-
-      const response = await fetch(SCRIPT_URL, {
+      const response = await fetch('/api/avis', {
         method: 'POST',
-        body: formPayload,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: ratingForm.name || 'Anonymous',
+          rating: ratingForm.rating,
+          comment: ratingForm.comment,
+          service: ratingForm.service,
+          location: ratingForm.location
+        })
       });
 
-      const responseText = await response.text();
-      console.log('📄 Rating response:', responseText);
-
-      let result;
-      try {
-        result = JSON.parse(responseText);
-      } catch (parseError) {
-        console.error('❌ Error parsing rating response:', parseError);
-        throw new Error('Invalid response from server');
-      }
+      const result = await response.json();
 
       if (result.success) {
         alert('Merci pour votre évaluation !');
@@ -186,30 +165,20 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
     setSubmitStatus('idle');
 
     try {
-      const formPayload = new URLSearchParams();
-      formPayload.append('type', 'contact');
-      formPayload.append('name', formData.name);
-      formPayload.append('email', formData.email);
-      formPayload.append('phone', formData.phone);
-      formPayload.append('subject', formData.subject);
-      formPayload.append('message', formData.message);
-      formPayload.append('clientType', formData.clientType);
-
-      const response = await fetch(SCRIPT_URL, {
+      const response = await fetch('/api/contacts', {
         method: 'POST',
-        body: formPayload,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          subject: formData.subject,
+          message: formData.message,
+          clientType: formData.clientType
+        })
       });
 
-      const responseText = await response.text();
-      let result;
-      try {
-        result = JSON.parse(responseText);
-      } catch (parseError) {
-        throw new Error('Invalid response from server');
-      }
+      const result = await response.json();
 
       if (result.success) {
         setSubmitStatus('success');
