@@ -139,15 +139,13 @@ async function backupToGoogleSheets(db) {
   try {
     const spreadsheetId = await getOrCreateSpreadsheet(sheets);
     
-    const [contacts, avis, news, realizations, actualites] = await Promise.all([
-      db.collection('contacts').find({}).toArray(),
+    const [avis, news, realizations, actualites] = await Promise.all([
       db.collection('avis').find({}).toArray(),
       db.collection('news').find({}).toArray(),
       db.collection('realizations').find({}).toArray(),
       db.collection('actualites').find({}).toArray()
     ]);
     
-    await backupCollection(sheets, spreadsheetId, 'Contacts_Backup', contacts, ['Timestamp', 'Name', 'Email', 'Phone', 'ClientType', 'Subject', 'Message', 'Status']);
     await backupCollection(sheets, spreadsheetId, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status']);
     await backupCollection(sheets, spreadsheetId, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl']);
     await backupCollection(sheets, spreadsheetId, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location']);

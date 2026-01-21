@@ -4,11 +4,10 @@
 A French facade renovation company website with contact forms, testimonials, news, realizations gallery, and an admin dashboard.
 
 ## Recent Changes
-- **2026-01-21**: Migrated database from Google Sheets to MongoDB
-  - Created Express backend with REST API on port 3001
-  - Added Vite proxy configuration to forward /api requests to backend
-  - Google Sheets backup functionality available via /api/backup/google-sheets endpoint
-  - Updated all frontend components to use new /api endpoints
+- **2026-01-21**: Hybrid database architecture
+  - **Google Sheets** for contacts (primary storage) with automatic email notifications
+  - **MongoDB** for realizations, news, actualites, and avis
+  - Email notification sent to Gmail when new contact is submitted
 
 ## Architecture
 
@@ -20,33 +19,43 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ### Backend (Express)
 - **Port**: 3001 (proxied via Vite)
-- **Database**: MongoDB (Atlas)
-- **Endpoints**:
-  - `GET/POST /api/contacts` - Contact submissions
-  - `GET/POST /api/avis` - Customer testimonials/ratings
-  - `GET/POST/PUT/DELETE /api/news` - News articles
-  - `GET/POST/PUT/DELETE /api/realizations` - Project realizations
-  - `GET/POST/PUT/DELETE /api/actualites` - Updates/announcements
-  - `POST /api/admin/login` - Admin authentication
-  - `GET /api/backup/export` - Export all data as JSON
-  - `POST /api/backup/google-sheets` - Sync data to Google Sheets
+- **Database**: 
+  - **Google Sheets** for contacts (with email notifications via Gmail API)
+  - **MongoDB** (Atlas) for other data
 
-### Database Collections
-- `contacts` - Contact form submissions
+### API Endpoints
+- `GET/POST/DELETE /api/contacts` - Contact submissions (Google Sheets)
+- `GET/POST /api/avis` - Customer testimonials/ratings (MongoDB)
+- `GET/POST/PUT/DELETE /api/news` - News articles (MongoDB)
+- `GET/POST/PUT/DELETE /api/realizations` - Project realizations (MongoDB)
+- `GET/POST/PUT/DELETE /api/actualites` - Updates/announcements (MongoDB)
+- `POST /api/admin/login` - Admin authentication
+- `GET /api/backup/export` - Export all data as JSON
+- `POST /api/backup/google-sheets` - Sync MongoDB data to Google Sheets
+
+### Database Collections (MongoDB)
 - `avis` - Customer testimonials
 - `news` - News articles
 - `realizations` - Project portfolio
 - `actualites` - Company updates
 
+### Google Sheets
+- **Contacts spreadsheet**: Auto-created in your Google Drive, stores all contact form submissions
+- **Backup spreadsheet**: Auto-created for MongoDB data backup
+
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
-- Google Sheets backup uses Replit's built-in Google Sheets connector (no manual API key needed)
+- Google Sheets and Gmail use Replit's built-in connector (no manual API key needed)
+
+## Email Notifications
+When a new contact is submitted:
+1. Contact is saved to Google Sheets
+2. Email notification is automatically sent to the Gmail account connected to Google Sheets
 
 ## Backup System
-- **Automatic**: Daily backup runs automatically every 24 hours (first backup 1 minute after server start)
+- **Automatic**: Daily backup of MongoDB data runs every 24 hours
 - **Manual**: Use the "Sauvegarder maintenant" button in the admin dashboard
-- **Status**: `/api/backup/status` endpoint shows last backup time and next scheduled backup
-- Data is synced to Google Sheets (spreadsheet created automatically in your Google Drive)
+- Note: Contacts are stored directly in Google Sheets (no backup needed)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
