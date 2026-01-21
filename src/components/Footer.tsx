@@ -25,7 +25,14 @@ export function Footer({ onNavigate }: FooterProps) {
               <a href="#" className="text-gray-400 hover:text-white transition-colors" aria-label="Instagram" title="Suivez-nous sur Instagram">
                 <Instagram className="w-5 h-5" />
               </a>
-              <a href="#" className="text-gray-400 hover:text-white transition-colors" aria-label="LinkedIn" title="Suivez-nous sur LinkedIn">
+              <a 
+                href="https://www.linkedin.com/in/h-bat-r%C3%A9novation-342226379/?originalSubdomain=fr" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-gray-400 hover:text-white transition-colors" 
+                aria-label="LinkedIn" 
+                title="Suivez-nous sur LinkedIn"
+              >
                 <Linkedin className="w-5 h-5" />
               </a>
             </div>

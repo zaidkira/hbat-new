@@ -13,7 +13,7 @@ interface AIConfig {
 const getAIConfig = (): AIConfig => {
   const provider = (import.meta as any).env?.VITE_AI_PROVIDER || 'fallback';
   const apiKey = (import.meta as any).env?.VITE_AI_API_KEY || '';
-  
+
   return {
     provider: provider as AIConfig['provider'],
     apiKey,
@@ -133,7 +133,7 @@ async function callGemini(userMessage: string, config: AIConfig): Promise<string
   try {
     const apiKey = config.apiKey || '';
     const model = config.model || 'gemini-pro';
-    
+
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
@@ -164,55 +164,173 @@ async function callGemini(userMessage: string, config: AIConfig): Promise<string
 }
 
 /**
- * Fallback: Utilise la logique intelligente existante
+ * Base de connaissances avancée pour le chatbot (Sans API externe)
+ */
+interface KnowledgeItem {
+  keywords: string[];
+  priority: number; // 1 (faible) à 5 (fort)
+  responses: string[];
+}
+
+const KNOWLEDGE_BASE: Record<string, KnowledgeItem> = {
+  greetings: {
+    keywords: ['bonjour', 'salut', 'coucou', 'hello', 'yo', 'bonsoir'],
+    priority: 5,
+    responses: [
+      "Bonjour ! 👋 Je suis l'assistant virtuel de H-BAT Rénovation. Comment puis-je vous aider dans votre projet de rénovation aujourd'hui ?",
+      "Bonjour ! Ravi de vous accueillir chez H-BAT. Avez-vous une question sur nos services de rénovation ?",
+      "Bienvenue chez H-BAT Rénovation ! Je suis là pour répondre à toutes vos questions."
+    ]
+  },
+  farewell: {
+    keywords: ['au revoir', 'bye', 'adieu', 'a plus', 'merci', 'top', 'super'],
+    priority: 4,
+    responses: [
+      "Au revoir et à très bientôt ! N'hésitez pas si vous avez d'autres questions. 👋",
+      "Avec plaisir ! L'équipe H-BAT reste à votre disposition. Bonne journée !",
+      "Merci à vous ! N'oubliez pas que vous pouvez demander un devis gratuit à tout moment."
+    ]
+  },
+  ravalement_prix: {
+    keywords: ['prix', 'tarif', 'cout', 'combien', 'devis', 'budget', 'ravalement', 'façade', 'facade'],
+    priority: 4,
+    responses: [
+      "💰 **Tarifs Ravalement de Façade** :\n\n• **Nettoyage simple** : 30-50€/m²\n• **Ravalement peinture** : 40-80€/m²\n• **Ravalement complet (enduit)** : 80-140€/m²\n\nLe prix dépend de l'état du support et de l'accès. Un devis sur place est nécessaire pour un prix exact. Voulez-vous prendre rendez-vous ?"
+    ]
+  },
+  peinture_prix: {
+    keywords: ['prix', 'tarif', 'cout', 'combien', 'devis', 'budget', 'peinture', 'interieur', 'mur', 'plafond'],
+    priority: 4,
+    responses: [
+      "💰 **Tarifs Peinture Intérieure** :\n\n• **Murs** : 15-25€/m² (2 couches)\n• **Plafonds** : 20-30€/m²\n• **Boiseries/Portes** : 25-40€/m²\n\nNous utilisons des peintures écologiques certifiées (A+). Le tarif inclut la protection et le nettoyage."
+    ]
+  },
+  isolation_prix: {
+    keywords: ['prix', 'tarif', 'cout', 'combien', 'devis', 'budget', 'isolation', 'ite', 'exterieur', 'thermique'],
+    priority: 4,
+    responses: [
+      "💰 **Tarifs Isolation Extérieure (ITE)** :\n\n• **Polystyrène** : 120-160€/m²\n• **Laine de roche** : 140-190€/m²\n• **Fibre de bois** : 160-220€/m²\n\n⚠️ **Important** : Ces travaux sont éligibles aux aides (MaPrimeRénov', CEE) qui peuvent financer jusqu'à 75% du projet ! Voulez-vous une simulation ?"
+    ]
+  },
+  echafaudage_prix: {
+    keywords: ['prix', 'tarif', 'cout', 'combien', 'devis', 'budget', 'echafaudage', 'échafaudage', 'location'],
+    priority: 4,
+    responses: [
+      "💰 **Tarifs Échafaudage** :\n\n• **Montage/Démontage** : 20-40€/m²\n• **Location** : 10-25€/m²/mois\n\nLe prix varie selon la complexité et la durée. Nous incluons les filets de protection et la sécurité."
+    ]
+  },
+  delais: {
+    keywords: ['délai', 'temps', 'duree', 'durée', 'quand', 'commencer', 'disponible', 'dispo'],
+    priority: 3,
+    responses: [
+      "⏱️ **Nos délais moyens** :\n\n• **Devis** : Sous 24-48h\n• **Démarrage** : 1 à 3 semaines après signature\n• **Durée travaux** : 2-4 semaines (selon projet)\n\nNous sommes actuellement disponibles pour de nouveaux chantiers !"
+    ]
+  },
+  aides: {
+    keywords: ['aide', 'prime', 'subvention', 'maprimerenov', 'etat', 'financement', 'credit'],
+    priority: 5,
+    responses: [
+      "🎁 **Aides Financières 2025** :\n\nEn tant qu'entreprise **RGE Qualibat**, nous vous donnons accès à :\n\n✅ **MaPrimeRénov'**\n✅ **Primes CEE**\n✅ **Éco-PTZ (Taux 0%)**\n✅ **TVA réduite (5.5%)**\n\nNous gérons votre dossier administratif de A à Z !"
+    ]
+  },
+  contact: {
+    keywords: ['telephone', 'tel', 'appeler', 'mail', 'email', 'contact', 'joindre', 'rdv', 'rendez-vous'],
+    priority: 5,
+    responses: [
+      "📞 **Contactez-nous directement** :\n\n• Tél : **01 77 99 72 86**\n• Portable : **06 05 66 21 58**\n• Email : **contact@hbatrenovation.com**\n\n📍 Bureaux : 18 rue Brillat-Savarin, 75013 Paris\n🕒 Ouvert du Lundi au Vendredi (8h-19h)"
+    ]
+  },
+  zone: {
+    keywords: ['zone', 'ville', 'deplacement', 'intervenez', 'ou', 'habite', 'region'],
+    priority: 3,
+    responses: [
+      "📍 **Zone d'intervention** :\n\nNous intervenons dans **toute l'Île-de-France** :\n• Paris (tous arrondissements)\n• Hauts-de-Seine (92)\n• Val-de-Marne (94)\n• Seine-Saint-Denis (93)\n• Yvelines, Essonne, Val-d'Oise..."
+    ]
+  },
+  entreprise: {
+    keywords: ['qui', 'entreprise', 'societe', 'hbat', 'h-bat', 'experience', 'anciennete', 'avis'],
+    priority: 3,
+    responses: [
+      "🏢 **À propos de H-BAT Rénovation** :\n\n• **Création** : 2019\n• **Siège** : Paris 13ème\n• **Certification** : RGE Qualibat\n• **Assurance** : Garantie Décennale AXA\n• **Équipe** : 15 artisans qualifiés\n• **Satisfaction** : 4.8/5 (Google Avis)"
+    ]
+  }
+};
+
+/**
+ * Logique de recherche avancée
+ */
+function findBestResponse(userMessage: string): string | null {
+  const messageLower = userMessage.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // Enlever accents
+
+  let bestMatch: { key: string; score: number } | null = null;
+
+  // Parcourir toutes les catégories
+  for (const [key, data] of Object.entries(KNOWLEDGE_BASE)) {
+    let score = 0;
+
+    // Vérifier chaque mot-clé
+    for (const keyword of data.keywords) {
+      if (messageLower.includes(keyword)) {
+        score += data.priority; // Ajouter la priorité si mot-clé trouvé
+
+        // Bonus si le mot-clé est exact ou long
+        if (keyword.length > 4) score += 1;
+      }
+    }
+
+    // Si on a trouvé des correspondances
+    if (score > 0) {
+      // Si c'est le meilleur score jusqu'à présent
+      if (!bestMatch || score > bestMatch.score) {
+        bestMatch = { key, score };
+      }
+    }
+  }
+
+  if (bestMatch && bestMatch.score >= 2) {
+    const responses = KNOWLEDGE_BASE[bestMatch.key].responses;
+    // Retourner une réponse aléatoire parmi celles disponibles pour varier
+    return responses[Math.floor(Math.random() * responses.length)];
+  }
+
+  return null;
+}
+
+/**
+ * Fallback AI améliorée (v2)
  */
 function fallbackAI(userMessage: string): string {
-  const messageLower = userMessage.toLowerCase();
-  
-  // Base de connaissances simplifiée
-  if (messageLower.includes('prix') || messageLower.includes('tarif') || messageLower.includes('coût')) {
-    if (messageLower.includes('ravalement') || messageLower.includes('façade')) {
-      return "Pour le ravalement de façade, nos tarifs varient de 40€/m² à 140€/m² selon le type de prestation : Ravalement Simple (40-80€/m²), Complet (80-100€/m²), ou Rénovation Premium (100-140€/m²). Je peux vous orienter vers notre calculateur en ligne pour une estimation précise et gratuite.";
-    }
-    if (messageLower.includes('peinture')) {
-      return "Nos tarifs peinture intérieure : Murs (15-20€/m²), Plafonds (20-25€/m²), Boiseries (25-30€/m²). Nous utilisons des peintures écologiques certifiées sans COV. Souhaitez-vous une estimation personnalisée ?";
-    }
-    return "Nos tarifs dépendent de votre projet. Utilisez notre calculateur en ligne pour une estimation instantanée, ou contactez-nous au 01 77 99 72 86 pour un devis personnalisé gratuit sous 24h.";
-  }
-  
-  if (messageLower.includes('délai') || messageLower.includes('durée') || messageLower.includes('temps')) {
-    return "⏱️ Nos délais :\n• Devis : Sous 24h maximum\n• Début des travaux : 1-2 semaines après validation\n• Durée chantier : 2-6 semaines selon projet\n• Ravalement façade : 3-4 semaines en moyenne\n• Peinture intérieure : 1-2 semaines\n• Isolation ITE : 3-5 semaines\n\nNous respectons scrupuleusement les plannings convenus !";
-  }
-  
-  if (messageLower.includes('aide') || messageLower.includes('prime') || messageLower.includes('maprimerenov')) {
-    return "💰 Aides financières disponibles :\n\n✅ MaPrimeRénov' 2025 :\n• Jusqu'à 75% pour l'ITE selon revenus\n• Barème : Très modestes (75%), Modestes (60%), Intermédiaires (40%)\n\n✅ Nous sommes certifiés RGE Qualibat\n✅ Accompagnement complet dans vos démarches\n✅ Avance des frais possible\n\nVoulez-vous une simulation de vos aides ?";
-  }
-  
-  return "Je comprends votre question. Pour vous apporter la réponse la plus précise, je vous recommande :\n\n📞 Appel direct : 01 77 99 72 86 (expert en ligne)\n📧 Email : contact@hbatrenovation.com\n💻 Calculateur en ligne pour estimation instantanée\n\nOu reformulez votre question, je ferai de mon mieux pour vous aider !";
+  // 1. Essayer de trouver une réponse intelligente
+  const smartResponse = findBestResponse(userMessage);
+  if (smartResponse) return smartResponse;
+
+  // 2. Si aucune correspondance précise
+  return "Je ne suis pas sûr d'avoir bien compris votre demande. 🤔\n\nPouvez-vous préciser ? Je peux vous renseigner sur :\n\n• 💰 Les tarifs (ex: 'prix peinture')\n• 🏗️ Les services (ex: 'ravalement')\n• 🎁 Les aides (ex: 'MaPrimeRénov')\n• 📞 Contact et RDV";
 }
+
 
 /**
  * Fonction principale pour obtenir une réponse IA
  */
 export async function getAIResponse(userMessage: string): Promise<string> {
   const config = getAIConfig();
-  
+
   // Si pas de clé API ou provider = fallback, utilise le fallback
   if (config.provider === 'fallback' || !config.apiKey) {
     return fallbackAI(userMessage);
   }
-  
+
   try {
     switch (config.provider) {
       case 'openai':
         return await callOpenAI(userMessage, config);
-      
+
       case 'anthropic':
         return await callAnthropic(userMessage, config);
-      
+
       case 'gemini':
         return await callGemini(userMessage, config);
-      
+
       default:
         return fallbackAI(userMessage);
     }

@@ -4,12 +4,8 @@ import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Calendar, Tag, ArrowRight, Loader2, Phone } from 'lucide-react';
-import { 
-  obtenirArticlesRecents, 
-  createServicePresentationArticles,
-  createSecondServiceArticles
-} from '../utils/newsArticleGenerator';
-import { getAllStoredArticles, saveArticle } from '../utils/articleStorage';
+// Admin controls all news articles - no auto-generated articles
+import { getAllStoredArticles } from '../utils/articleStorage';
 
 interface NewsPageProps {
   onNavigate: (page: string) => void;
@@ -32,91 +28,23 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
 
   // Fonction pour récupérer les actualités via API
   useEffect(() => {
-    const fetchNews = async () => {
+    const fetchNewsData = async () => {
       setLoading(true);
-      
-      try {
-        // Create first set of service presentation articles
-        const serviceArticles = createServicePresentationArticles();
-        
-        // Create second set of service articles
-        const secondServiceArticles = createSecondServiceArticles();
-        
-        // Save all service articles to localStorage
-        [...serviceArticles, ...secondServiceArticles].forEach(article => {
-          saveArticle(article);
-        });
-        
-        // Get stored articles from localStorage
-        const storedArticles = getAllStoredArticles();
-        
-        // Récupérer les articles générés automatiquement
-        const articlesGeneres = obtenirArticlesRecents(60); // 60 derniers jours
+      console.log('🔄 Chargement des articles News...');
 
-        // Simuler un délai d'API
-        await new Promise(resolve => setTimeout(resolve, 800));
-        
-        // Convert stored articles to NewsArticle format
-        const storedNewsArticles: NewsArticle[] = storedArticles.map(stored => ({
-          id: stored.id,
-          title: stored.title,
-          description: stored.description,
-          category: stored.category,
-          date: stored.date,
-          imageUrl: stored.imageUrl,
-          source: stored.source
-        }));
-        
-        // Filtrer strictement pour ne garder QUE les 4 services
-        const validServices = ['ravalement', 'peinture', 'isolation', 'echafaudage'];
-        const allNews = [...storedNewsArticles, ...articlesGeneres]
-          .filter(article => validServices.includes(article.category));
-        
-        // Déduplication des articles (en cas de doublon)
-        const uniqueNewsMap = new Map<string, NewsArticle>();
-        allNews.forEach(article => {
-          if (!uniqueNewsMap.has(article.id)) {
-            uniqueNewsMap.set(article.id, article);
-          }
-        });
-        
-        const uniqueNews = Array.from(uniqueNewsMap.values());
-        
-        // Trier par date (plus récent en premier)
-        uniqueNews.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        
-        // Grouper les articles par service
-        const serviceMap = new Map<string, NewsArticle[]>();
-        uniqueNews.forEach(article => {
-          if (!serviceMap.has(article.category)) {
-            serviceMap.set(article.category, []);
-          }
-          serviceMap.get(article.category)!.push(article);
-        });
-        
-        // Garder seulement 1 article par service (supprimer les autres)
-        // Pour chaque service, garder seulement le premier article (le plus récent)
-        const filteredNews: NewsArticle[] = [];
-        serviceMap.forEach((articles, category) => {
-          // Garder seulement le premier article (le plus récent) de chaque service
-          if (articles.length > 0) {
-            filteredNews.push(articles[0]);
-          }
-        });
-        
-        // Trier à nouveau par date
-        filteredNews.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        
-        // Log pour vérifier
-        console.log('📰 Articles par service (avant filtrage):', {
-          ravalement: serviceMap.get('ravalement')?.length || 0,
-          peinture: serviceMap.get('peinture')?.length || 0,
-          isolation: serviceMap.get('isolation')?.length || 0,
-          echafaudage: serviceMap.get('echafaudage')?.length || 0
-        });
-        console.log('📰 Articles après filtrage (1 article par service):', filteredNews.length);
-        
-        setNews(filteredNews);
+      try {
+        // Import dynamically to avoid circular dependencies if any, or just good practice here since we modified the util
+        const { fetchNews, getAllStoredArticles } = await import('../utils/articleStorage');
+
+        // 1. First, load from local storage to show something immediately
+        const storedArticles = getAllStoredArticles();
+        processAndSetArticles(storedArticles);
+
+        // 2. Then fetch from server
+        console.log('📡 Récupération depuis le serveur...');
+        const freshArticles = await fetchNews();
+        processAndSetArticles(freshArticles);
+
       } catch (error) {
         console.error('Erreur lors du chargement des actualités:', error);
       } finally {
@@ -124,8 +52,55 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
       }
     };
 
-    fetchNews();
-  }, []);
+    const processAndSetArticles = (articles: any[]) => {
+      // Convert stored articles to NewsArticle format
+      const newsArticles: NewsArticle[] = articles.map(stored => ({
+        id: stored.id,
+        title: stored.title,
+        description: stored.description,
+        category: stored.category,
+        date: stored.date,
+        imageUrl: stored.imageUrl,
+        source: stored.source
+      }));
+
+      // Filtrer strictement pour ne garder QUE les 4 services
+      const validServices = ['ravalement', 'peinture', 'isolation', 'echafaudage'];
+
+      // Afficher UNIQUEMENT les articles créés par l'admin
+      const adminArticles = newsArticles.filter(article => {
+        const isValidService = validServices.includes(article.category);
+        const isAdminSource = article.source === 'Admin';
+        return isValidService && isAdminSource;
+      });
+
+      // Trier par date (plus récent en premier)
+      adminArticles.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      setNews(adminArticles);
+    };
+
+    fetchNewsData();
+
+    // Écouter les changements dans localStorage pour recharger automatiquement
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'hbat-articles') {
+        fetchNewsData();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+
+    // Vérifier périodiquement les changements (toutes les 5 secondes)
+    const interval = setInterval(() => {
+      fetchNewsData();
+    }, 5000);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(interval);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categories = [
     { id: 'all', label: 'Toutes', color: 'bg-gray-100 text-gray-800' },
@@ -140,16 +115,16 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
     return cat?.color || 'bg-gray-100 text-gray-800';
   };
 
-  const filteredNews = selectedCategory === 'all' 
-    ? news 
+  const filteredNews = selectedCategory === 'all'
+    ? news
     : news.filter(article => article.category === selectedCategory);
 
   const formatDate = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleDateString('fr-FR', { 
-      day: 'numeric', 
-      month: 'long', 
-      year: 'numeric' 
+    return date.toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
     });
   };
 
@@ -216,24 +191,32 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
                       {categories.find(c => c.id === article.category)?.label}
                     </Badge>
                   </div>
-                  
+
                   <div className="p-6">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-3">
+                    <div className="flex items-center gap-2 text-sm text-gray-500 mb-3 flex-wrap">
                       <Calendar className="w-4 h-4" />
                       <span>{formatDate(article.date)}</span>
-                      {article.source && (
+                      {article.source === 'Admin' && (
+                        <>
+                          <span>•</span>
+                          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                            Admin
+                          </Badge>
+                        </>
+                      )}
+                      {article.source && article.source !== 'Admin' && (
                         <>
                           <span>•</span>
                           <span>{article.source}</span>
                         </>
                       )}
                     </div>
-                    
+
                     <h3 className="text-xl mb-3 line-clamp-2">{article.title}</h3>
                     <p className="text-gray-600 mb-4 line-clamp-3">{article.description}</p>
-                    
-                    <Button 
-                      variant="link" 
+
+                    <Button
+                      variant="link"
                       className="p-0 h-auto text-blue-900 hover:text-blue-700"
                       onClick={() => onNavigate(`service-article-${article.id}`)}
                     >
@@ -255,7 +238,7 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
           <p className="text-gray-600 mb-8">
             Inscrivez-vous à notre newsletter pour recevoir les dernières nouveautés et conseils d'experts
           </p>
-          
+
           <div className="flex flex-col sm:flex-row gap-4 justify-center max-w-md mx-auto">
             <input
               type="email"
@@ -277,14 +260,14 @@ export function NewsPage({ onNavigate }: NewsPageProps) {
             Contactez nos experts pour un devis gratuit sous 24h
           </p>
           <div className="flex flex-wrap justify-center gap-4">
-            <Button 
+            <Button
               size="lg"
               onClick={() => onNavigate('contact')}
               className="bg-white text-orange-600 hover:bg-gray-100"
             >
               Demander un Devis
             </Button>
-            <Button 
+            <Button
               size="lg"
               variant="outline"
               className="border-white text-white hover:bg-white/10"

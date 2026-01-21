@@ -6,7 +6,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { SEOHead } from '../components/SEOHead';
-import { Phone, Mail, MapPin, Clock, Loader2, Star, MessageCircle } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, Loader2, Star, MessageCircle, ArrowLeft, Calculator } from 'lucide-react';
 
 interface ContactPageProps {
   onNavigate: (page: string) => void;
@@ -34,7 +34,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  
+
   // AvisClients state
   const [avis, setAvis] = useState<Avis[]>([]);
   const [isLoadingAvis, setIsLoadingAvis] = useState(true);
@@ -47,8 +47,8 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
   });
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
-  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz3dzSPKIYeRXqkVa8oSzUIp_VFIKkpojFuv-x3pVPvIOtCOKK5f_OoKEDSvCXg5Yb9/exec';
-
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw1z_XTv8gDv12jOMJvj7wzu7VW3q2CGncEThssEIX5fFk67YQdFPwxk2ffZRNuQaw-Ew/exec';
+ 
   // Load testimonials on component mount
   useEffect(() => {
     loadAvisClients();
@@ -58,13 +58,13 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
     try {
       console.log('🔄 Loading testimonials...');
       const url = `${SCRIPT_URL}?type=getAvis`;
-      
+
       const response = await fetch(url);
       console.log('📨 Response status:', response.status);
-      
+
       const result = await response.json();
       console.log('📊 AvisClients result:', result);
-      
+
       if (result.success) {
         setAvis(result.avis || []);
         console.log('✅ Testimonials loaded:', result.avis?.length || 0);
@@ -82,7 +82,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
 
   const handleRatingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (ratingForm.rating === 0) {
       alert('Veuillez sélectionner une note');
       return;
@@ -119,12 +119,12 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
         console.error('❌ Error parsing rating response:', parseError);
         throw new Error('Invalid response from server');
       }
-      
+
       if (result.success) {
         alert('Merci pour votre évaluation !');
-        setRatingForm({ 
-          name: '', 
-          rating: 0, 
+        setRatingForm({
+          name: '',
+          rating: 0,
           comment: '',
           service: 'Renovation Service',
           location: 'Paris'
@@ -177,7 +177,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!validateForm()) {
       return;
     }
@@ -354,21 +354,33 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
                       </div>
                     )}
 
-                    <Button 
-                      type="submit" 
-                      size="lg"
-                      className="w-full bg-orange-500 hover:bg-orange-600"
-                      disabled={isLoading}
-                    >
-                      {isLoading ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Envoi en cours...
-                        </>
-                      ) : (
-                        'Envoyer ma demande'
-                      )}
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <Button
+                        type="submit"
+                        size="lg"
+                        className="flex-1 bg-orange-500 hover:bg-orange-600"
+                        disabled={isLoading}
+                      >
+                        {isLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Envoi en cours...
+                          </>
+                        ) : (
+                          'Envoyer ma demande'
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        onClick={() => onNavigate('estimation')}
+                        className="flex items-center justify-center gap-2"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                        Retour à l'estimation
+                      </Button>
+                    </div>
                   </form>
                 )}
               </Card>
@@ -430,7 +442,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
                   <Star className="w-5 h-5 text-orange-500" />
                   Avis clients
                 </h3>
-                
+
                 {isLoadingAvis ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="w-6 h-6 animate-spin text-blue-900" />
@@ -444,11 +456,10 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
                             {[...Array(5)].map((_, i) => (
                               <Star
                                 key={i}
-                                className={`w-4 h-4 ${
-                                  i < avisItem.rating
+                                className={`w-4 h-4 ${i < avisItem.rating
                                     ? 'text-orange-500 fill-orange-500'
                                     : 'text-gray-300'
-                                }`}
+                                  }`}
                               />
                             ))}
                           </div>
@@ -489,16 +500,14 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
                             type="button"
                             onClick={() => setRatingForm({ ...ratingForm, rating })}
                             aria-label={`Noter ${rating} étoile${rating > 1 ? 's' : ''}`}
-                            className={`p-1 ${
-                              rating <= ratingForm.rating
+                            className={`p-1 ${rating <= ratingForm.rating
                                 ? 'text-orange-500'
                                 : 'text-gray-300'
-                            }`}
+                              }`}
                           >
                             <Star
-                              className={`w-6 h-6 ${
-                                rating <= ratingForm.rating ? 'fill-orange-500' : ''
-                              }`}
+                              className={`w-6 h-6 ${rating <= ratingForm.rating ? 'fill-orange-500' : ''
+                                }`}
                             />
                           </button>
                         ))}

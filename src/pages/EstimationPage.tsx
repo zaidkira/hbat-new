@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -7,7 +8,8 @@ import { SEOHead } from '../components/SEOHead';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
 import { Checkbox } from '../components/ui/checkbox';
-import { enregistrerDevis } from '../utils/emailAutoFollowup';
+// Google Apps Script URL (same as ContactPage)
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbypWhmTwe3RoQRTpd7AUci6jrmpTFz-ON47xyjxmsaE_7zb-kVQBzDBmyIwueMV_Vll/exec';
 import { 
   Calculator, 
   Home, 
@@ -28,10 +30,8 @@ interface FormData {
   typeClient: string;
   typeTravaux: string;
   surface: number;
-  etages: number;
+  nombreLissage: number; // Nombre d'étapes de lissage
   etat: string;
-  urgence: string;
-  aides: boolean;
   nom: string;
   email: string;
   telephone: string;
@@ -45,18 +45,17 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
     typeClient: '',
     typeTravaux: '',
     surface: 50,
-    etages: 1,
+    nombreLissage: 1,
     etat: '',
-    urgence: '',
-    aides: false,
     nom: '',
     email: '',
     telephone: '',
     ville: '',
-    codePostal: ''
+    codePostal: '',
   });
 
   const [estimation, setEstimation] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Calcul de l'estimation
   const calculateEstimation = () => {
@@ -96,38 +95,29 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
       basePrice *= 1.15;
     }
 
-    // Ajustements selon l'urgence
-    if (formData.urgence === 'urgent') {
-      basePrice *= 1.2;
-    }
-
-    // Ajustements selon les étages
-    if (formData.etages > 2) {
-      basePrice *= (1 + (formData.etages - 2) * 0.1);
-    }
-
-    // Déduction si éligible aux aides
-    let estimationFinale = basePrice;
-    let montantAides = 0;
-    
-    if (formData.aides && formData.typeTravaux === 'isolation') {
-      montantAides = basePrice * 0.5; // Jusqu'à 50% d'aides
-      estimationFinale = basePrice - montantAides;
+    // Ajustements selon le nombre d'étapes de lissage
+    // Plus d'étapes = plus de travail = prix plus élevé
+    if (formData.nombreLissage > 1) {
+      basePrice *= (1 + (formData.nombreLissage - 1) * 0.15); // +15% par étape supplémentaire
     }
 
     return {
       total: Math.round(basePrice),
-      aides: Math.round(montantAides),
-      final: Math.round(estimationFinale),
       min: Math.round(formData.surface * min),
       max: Math.round(formData.surface * max)
     };
   };
 
   const handleNext = () => {
-    if (step === 3) {
+    if (step === 2) {
+      // Calculer l'estimation avant d'afficher l'étape 3
       const result = calculateEstimation();
       setEstimation(result.total);
+    }
+    if (step === 3) {
+      // Après avoir vu le prix, rediriger directement vers la page contact
+      onNavigate('contact');
+      return;
     }
     setStep(step + 1);
   };
@@ -136,30 +126,7 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
     setStep(step - 1);
   };
 
-  const handleSubmit = () => {
-    // Enregistrer le devis et déclencher le système d'emails automatiques
-    const result = calculateEstimation();
-    
-    try {
-      const devisEnregistre = enregistrerDevis({
-        nom: formData.nom,
-        email: formData.email,
-        telephone: formData.telephone,
-        typeTravaux: formData.typeTravaux,
-        estimationTotal: result.total
-      });
-      
-      console.log('✅ Devis enregistré:', devisEnregistre.id);
-      console.log('📧 Système d\'emails automatiques activé');
-      
-      alert(`Merci ${formData.nom} ! Votre demande de devis #${devisEnregistre.id} a été enregistrée.\n\nVous recevrez :\n✅ Un email de confirmation immédiat\n📧 Des suivis automatiques tous les 2 jours\n📞 Un appel de nos experts sous 24h\n\nConsultez la console pour voir les détails.`);
-    } catch (error) {
-      console.error('Erreur lors de l\'enregistrement:', error);
-      alert('Merci ! Nous vous contactons sous 24h avec un devis détaillé.');
-    }
-    
-    onNavigate('home');
-  };
+
 
   return (
     <>
@@ -189,14 +156,14 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
       <section className="bg-white border-b py-6">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
-            {[1, 2, 3, 4].map((num) => (
+            {[1, 2, 3].map((num) => (
               <div key={num} className="flex items-center flex-1">
                 <div className={`flex items-center justify-center w-10 h-10 rounded-full ${
                   step >= num ? 'bg-blue-900 text-white' : 'bg-gray-200 text-gray-400'
                 }`}>
                   {step > num ? <CheckCircle className="w-5 h-5" /> : num}
                 </div>
-                {num < 4 && (
+                {num < 3 && (
                   <div className={`flex-1 h-1 mx-2 ${
                     step > num ? 'bg-blue-900' : 'bg-gray-200'
                   }`} />
@@ -207,8 +174,7 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
           <div className="flex justify-between mt-2 text-sm">
             <span className={step >= 1 ? 'text-blue-900' : 'text-gray-400'}>Projet</span>
             <span className={step >= 2 ? 'text-blue-900' : 'text-gray-400'}>Détails</span>
-            <span className={step >= 3 ? 'text-blue-900' : 'text-gray-400'}>Estimation</span>
-            <span className={step >= 4 ? 'text-blue-900' : 'text-gray-400'}>Contact</span>
+            <span className={step >= 3 ? 'text-blue-900' : 'text-gray-400'}>Prix</span>
           </div>
         </div>
       </section>
@@ -292,32 +258,33 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
                   </div>
 
                   <div>
-                    <Label>Nombre d'étages</Label>
+                    <Label>Nombre d'étapes de lissage</Label>
                     <Select
-                      value={formData.etages.toString()}
-                      onValueChange={(value) => setFormData({ ...formData, etages: parseInt(value) })}
+                      value={formData.nombreLissage.toString()}
+                      onValueChange={(value) => setFormData({ ...formData, nombreLissage: parseInt(value) })}
                     >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="1">1 étage (RDC)</SelectItem>
-                        <SelectItem value="2">2 étages</SelectItem>
-                        <SelectItem value="3">3 étages</SelectItem>
-                        <SelectItem value="4">4 étages</SelectItem>
-                        <SelectItem value="5">5+ étages</SelectItem>
+                        <SelectItem value="1">1 étape (Lissage simple)</SelectItem>
+                        <SelectItem value="2">2 étapes (Lissage standard)</SelectItem>
+                        <SelectItem value="3">3 étapes (Lissage complet)</SelectItem>
+                        <SelectItem value="4">4 étapes (Lissage premium)</SelectItem>
+                        <SelectItem value="5">5+ étapes (Lissage sur-mesure)</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p className="text-xs text-gray-500 mt-1">Plus d'étapes = finition plus soignée</p>
                   </div>
 
                   <div>
-                    <Label>État actuel</Label>
+                    <Label>État actuel de la propriété</Label>
                     <Select
                       value={formData.etat}
                       onValueChange={(value) => setFormData({ ...formData, etat: value })}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="Sélectionnez" />
+                        <SelectValue placeholder="Sélectionnez l'état actuel" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="bon">Bon état (rafraîchissement)</SelectItem>
@@ -326,48 +293,18 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div>
-                    <Label>Délai souhaité</Label>
-                    <Select
-                      value={formData.urgence}
-                      onValueChange={(value) => setFormData({ ...formData, urgence: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sélectionnez" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="flexible">Flexible (+ de 3 mois)</SelectItem>
-                        <SelectItem value="normal">Normal (1-3 mois)</SelectItem>
-                        <SelectItem value="urgent">Urgent (- d'1 mois)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {formData.typeTravaux === 'isolation' && (
-                    <div className="flex items-center space-x-2 bg-green-50 p-4 rounded-lg">
-                      <Checkbox
-                        id="aides"
-                        checked={formData.aides}
-                        onCheckedChange={(checked) => setFormData({ ...formData, aides: checked as boolean })}
-                      />
-                      <Label htmlFor="aides" className="cursor-pointer">
-                        Je souhaite bénéficier de MaPrimeRénov' (jusqu'à 50% de réduction)
-                      </Label>
-                    </div>
-                  )}
                 </div>
               </div>
             )}
 
-            {/* Étape 3: Estimation */}
+            {/* Étape 3: Estimation du Prix */}
             {step === 3 && (
               <div className="space-y-6">
                 <div className="text-center">
                   <div className="inline-flex items-center justify-center w-16 h-16 bg-green-100 rounded-full mb-4">
                     <Calculator className="w-8 h-8 text-green-700" />
                   </div>
-                  <h2 className="text-3xl mb-2">Votre Estimation</h2>
+                  <h2 className="text-3xl mb-2">Votre Estimation de Prix</h2>
                   <p className="text-gray-600">Basée sur les informations fournies</p>
                 </div>
 
@@ -383,37 +320,24 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
                         </p>
                       </Card>
 
-                      {formData.aides && formData.typeTravaux === 'isolation' && result.aides > 0 && (
-                        <Card className="bg-green-50 p-6">
-                          <div className="flex items-center justify-between mb-3">
-                            <span>Aides MaPrimeRénov' estimées</span>
-                            <span className="text-2xl text-green-700">- {result.aides.toLocaleString('fr-FR')} €</span>
-                          </div>
-                          <div className="flex items-center justify-between pt-3 border-t">
-                            <span className="font-semibold">Reste à charge estimé</span>
-                            <span className="text-3xl text-green-700">{result.final.toLocaleString('fr-FR')} €</span>
-                          </div>
-                        </Card>
-                      )}
-
                       <div className="bg-orange-50 p-6 rounded-lg">
-                        <h3 className="text-lg mb-3">📋 Ce qui est inclus :</h3>
+                        <h3 className="text-lg mb-3">📋 Détails de l'estimation :</h3>
                         <ul className="space-y-2 text-sm">
                           <li className="flex items-start gap-2">
                             <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                            <span>Fournitures et matériaux de qualité</span>
+                            <span>Type de projet : {formData.typeTravaux === 'ravalement' ? 'Ravalement' : formData.typeTravaux === 'peinture' ? 'Peinture' : formData.typeTravaux === 'isolation' ? 'Isolation' : 'Échafaudage'}</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                            <span>Main d'œuvre qualifiée</span>
+                            <span>Surface : {formData.surface} m²</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                            <span>Protection et nettoyage du chantier</span>
+                            <span>Étapes de lissage : {formData.nombreLissage}</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                            <span>Garantie décennale</span>
+                            <span>État : {formData.etat === 'bon' ? 'Bon' : formData.etat === 'moyen' ? 'Moyen' : 'Mauvais'}</span>
                           </li>
                         </ul>
                       </div>
@@ -429,89 +353,7 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
               </div>
             )}
 
-            {/* Étape 4: Coordonnées */}
-            {step === 4 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="text-3xl mb-2">Recevez votre devis détaillé</h2>
-                  <p className="text-gray-600">Nous vous contactons sous 24h pour affiner votre projet</p>
-                </div>
 
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="nom">Nom complet *</Label>
-                    <Input
-                      id="nom"
-                      value={formData.nom}
-                      onChange={(e) => setFormData({ ...formData, nom: e.target.value })}
-                      placeholder="Jean Dupont"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="telephone">Téléphone *</Label>
-                    <Input
-                      id="telephone"
-                      type="tel"
-                      value={formData.telephone}
-                      onChange={(e) => setFormData({ ...formData, telephone: e.target.value })}
-                      placeholder="06 12 34 56 78"
-                    />
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="email">Email *</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="jean.dupont@email.com"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="ville">Ville *</Label>
-                    <Input
-                      id="ville"
-                      value={formData.ville}
-                      onChange={(e) => setFormData({ ...formData, ville: e.target.value })}
-                      placeholder="Paris"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="codePostal">Code postal *</Label>
-                    <Input
-                      id="codePostal"
-                      value={formData.codePostal}
-                      onChange={(e) => setFormData({ ...formData, codePostal: e.target.value })}
-                      placeholder="75013"
-                    />
-                  </div>
-                </div>
-
-                <Card className="bg-blue-50 p-6">
-                  <div className="flex items-start gap-3">
-                    <FileText className="w-5 h-5 text-blue-900 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <h3 className="font-semibold mb-2">Prochaines étapes :</h3>
-                      <ol className="text-sm space-y-1 text-gray-700">
-                        <li>1. Réception de votre estimation par email sous 5 min</li>
-                        <li>2. Appel d'un expert sous 24h pour discuter de votre projet</li>
-                        <li>3. Visite technique gratuite à domicile</li>
-                        <li>4. Devis détaillé et personnalisé</li>
-                      </ol>
-                    </div>
-                  </div>
-                </Card>
-
-                <div className="text-xs text-gray-500 text-center">
-                  En soumettant ce formulaire, vous acceptez d'être contacté par H-BAT Rénovation. 
-                  Vos données sont sécurisées et ne seront jamais partagées.
-                </div>
-              </div>
-            )}
 
             {/* Navigation Buttons */}
             <div className="flex justify-between mt-8 pt-6 border-t">
@@ -525,27 +367,17 @@ export function EstimationPage({ onNavigate }: EstimationPageProps) {
                 </Button>
               )}
               
-              {step < 4 ? (
-                <Button
-                  onClick={handleNext}
-                  disabled={
-                    (step === 1 && (!formData.typeTravaux || !formData.typeClient)) ||
-                    (step === 2 && (!formData.etat || !formData.urgence))
-                  }
-                  className="ml-auto bg-blue-900 hover:bg-blue-800"
-                >
-                  Continuer
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              ) : (
-                <Button
-                  onClick={handleSubmit}
-                  disabled={!formData.nom || !formData.email || !formData.telephone || !formData.ville}
-                  className="ml-auto bg-orange-500 hover:bg-orange-600"
-                >
-                  Recevoir mon Devis Gratuit
-                </Button>
-              )}
+              <Button
+                onClick={handleNext}
+                disabled={
+                  (step === 1 && (!formData.typeTravaux || !formData.typeClient)) ||
+                  (step === 2 && (!formData.etat))
+                }
+                className="ml-auto bg-blue-900 hover:bg-blue-800"
+              >
+                {step === 3 ? 'Aller à la page Contact' : 'Continuer'}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
             </div>
           </Card>
         </div>

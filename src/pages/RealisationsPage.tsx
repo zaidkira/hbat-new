@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -7,6 +7,14 @@ import { MapPin, Calendar, ArrowLeftRight, X } from 'lucide-react';
 
 interface RealisationsPageProps {
   onNavigate: (page: string) => void;
+}
+
+interface Realization {
+  id: string;
+  title: string;
+  location: string;
+  image: string;
+  date: string;
 }
 
 interface Project {
@@ -22,63 +30,48 @@ interface Project {
 export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('Tous');
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
 
-  const projects: Project[] = [
-    {
-      title: ' ',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Transformation complète avec résultats exceptionnels.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1zVzW4QYM7_O9JVlF8tzg6fVE2fCPR1vB=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1zVzW4QYM7_O9JVlF8tzg6fVE2fCPR1vB=w1000'
-    },
-    {
-      title: ' ',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Rénovation complète avec excellents résultats.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1-lcxS14FwOvTFPTDcHdIVnbZVCWHcKbE=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1-lcxS14FwOvTFPTDcHdIVnbZVCWHcKbE=w1000'
-    },
-    {
-      title: ' ',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Ravalement de façade avec finitions impeccables.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1cDjwUZiKxCzNtVEtW5G8ka6m7Pd8sB_m=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1cDjwUZiKxCzNtVEtW5G8ka6m7Pd8sB_m=w1000'
-    },
-    {
-      title: ' ',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Transformation complète du bâtiment.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1x3selwXOBjjnfCnWCq8TLZ5az3bnQu7z=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1x3selwXOBjjnfCnWCq8TLZ5az3bnQu7z=w1000'
-    },
-    {
-      title: '',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Rénovation avancée avec résultats remarquables.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1A_dAS-5QNAbjvruTGlZt90PpT8_cHMzE=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1A_dAS-5QNAbjvruTGlZt90PpT8_cHMzE=w1000'
-    },
-    {
-      title: '',
-      location: 'Paris',
-      date: '2024',
-      category: 'Ravalement',
-      description: 'Rénovation de façade avec qualité professionnelle.',
-      beforeImage: 'https://lh3.googleusercontent.com/d/1Dbj1KBX2iQF5uhmMM3r70s7cUvs655_m=w1000',
-      afterImage: 'https://lh3.googleusercontent.com/d/1Dbj1KBX2iQF5uhmMM3r70s7cUvs655_m=w1000'
-    },
-  ];
+  // Load realizations from admin dashboard
+  useEffect(() => {
+    const loadRealizations = async () => {
+      // 1. Load from local storage immediately for speed
+      const stored = localStorage.getItem('hbat-realizations');
+      let adminRealizations: Realization[] = stored ? JSON.parse(stored) : [];
+
+      // Update UI with stored data first
+      updateProjectsList(adminRealizations);
+
+      // 2. Fetch fresh data from server
+      try {
+        const { fetchRealisations } = await import('../utils/articleStorage');
+        const freshData = await fetchRealisations();
+        if (freshData && freshData.length > 0) {
+          updateProjectsList(freshData);
+        }
+      } catch (error) {
+        console.error('Failed to fetch realisations:', error);
+      }
+    };
+
+    const updateProjectsList = (adminRealizations: Realization[]) => {
+      // Convert admin realizations to Project format
+      const adminProjects: Project[] = adminRealizations.map(realization => ({
+        title: realization.title || 'Réalisation H-BAT',
+        location: realization.location || 'Paris',
+        date: realization.date || new Date().toLocaleDateString('fr-FR', { year: 'numeric' }),
+        category: 'Ravalement' as const, // Default category, you can extract from title if needed
+        description: `Projet réalisé à ${realization.location}`,
+        beforeImage: realization.image,
+        afterImage: realization.image
+      }));
+
+      // Update state with only admin projects
+      setProjects(adminProjects);
+    };
+
+    loadRealizations();
+  }, []);
 
   return (
     <>
@@ -93,7 +86,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h1 className="text-5xl mb-6">Nos Réalisations</h1>
           <p className="text-xl text-blue-100 max-w-3xl mx-auto">
-            Découvrez une sélection de nos projets de rénovation à Paris et en Île-de-France. 
+            Découvrez une sélection de nos projets de rénovation à Paris et en Île-de-France.
             Plus de 500 chantiers réalisés depuis 2019.
           </p>
         </div>
@@ -102,35 +95,35 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap justify-center gap-4 mb-12">
-            <Button 
+            <Button
               variant={selectedCategory === 'Tous' ? 'default' : 'outline'}
               onClick={() => setSelectedCategory('Tous')}
               className={selectedCategory === 'Tous' ? 'bg-blue-900' : ''}
             >
               Tous les projets
             </Button>
-            <Button 
+            <Button
               variant={selectedCategory === 'Ravalement' ? 'default' : 'outline'}
               onClick={() => setSelectedCategory('Ravalement')}
               className={selectedCategory === 'Ravalement' ? 'bg-blue-900' : ''}
             >
               Ravalement
             </Button>
-            <Button 
+            <Button
               variant={selectedCategory === 'Isolation' ? 'default' : 'outline'}
               onClick={() => setSelectedCategory('Isolation')}
               className={selectedCategory === 'Isolation' ? 'bg-blue-900' : ''}
             >
               Isolation
             </Button>
-            <Button 
+            <Button
               variant={selectedCategory === 'Peinture' ? 'default' : 'outline'}
               onClick={() => setSelectedCategory('Peinture')}
               className={selectedCategory === 'Peinture' ? 'bg-blue-900' : ''}
             >
               Peinture
             </Button>
-            <Button 
+            <Button
               variant={selectedCategory === 'Échafaudage' ? 'default' : 'outline'}
               onClick={() => setSelectedCategory('Échafaudage')}
               className={selectedCategory === 'Échafaudage' ? 'bg-blue-900' : ''}
@@ -154,7 +147,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
                     <div className="relative">
                       {project.beforeImage === project.afterImage ? (
                         // Combined before/after image (same URL)
-                        <div 
+                        <div
                           className="relative h-80 cursor-pointer"
                           onClick={() => setSelectedImage(project.beforeImage)}
                         >
@@ -176,7 +169,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
                       ) : (
                         // Separate before/after images
                         <div className="grid grid-cols-2 gap-0">
-                          <div 
+                          <div
                             className="relative h-64 cursor-pointer"
                             onClick={() => setSelectedImage(project.beforeImage)}
                           >
@@ -191,7 +184,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
                               AVANT
                             </div>
                           </div>
-                          <div 
+                          <div
                             className="relative h-64 cursor-pointer"
                             onClick={() => setSelectedImage(project.afterImage)}
                           >
@@ -230,7 +223,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
 
           <div className="text-center mt-12">
             <p className="text-gray-600 mb-6">Vous avez un projet similaire ?</p>
-            <Button 
+            <Button
               size="lg"
               onClick={() => onNavigate('contact')}
               className="bg-orange-500 hover:bg-orange-600"
@@ -243,7 +236,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
 
       {/* Image Modal/Lightbox */}
       {selectedImage && (
-        <div 
+        <div
           className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
           onClick={() => setSelectedImage(null)}
         >
@@ -254,7 +247,7 @@ export function RealisationsPage({ onNavigate }: RealisationsPageProps) {
           >
             <X className="w-6 h-6" />
           </button>
-          <div 
+          <div
             className="max-w-4xl max-h-[80vh] bg-white rounded-lg shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >

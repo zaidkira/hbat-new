@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { HelmetProvider } from 'react-helmet-async';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { Chatbot } from './components/Chatbot';
@@ -15,18 +16,47 @@ import { ActualitesPage } from './pages/ActualitesPage';
 import { NewsPage } from './pages/NewsPage';
 import { ServiceArticlePage } from './pages/ServiceArticlePage';
 import { ParticuliersPage, SyndicsPage, ProfessionnelsPage, ClientsOverviewPage } from './pages/ClientsPages';
+import { AdminDashboard } from './pages/AdminDashboard';
 
 // Importer les fonctions de démonstration (disponibles dans la console)
 // Temporarily disabled to debug white screen
 // import './utils/globalDemo';
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState('home');
+  // Initialize from URL hash if present
+  const getInitialPage = () => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash.replace('#', '');
+      if (hash) {
+        return hash;
+      }
+    }
+    return 'home';
+  };
+
+  const [currentPage, setCurrentPage] = useState(getInitialPage());
 
   const navigate = (page: string) => {
     setCurrentPage(page);
+    // Update URL hash
+    if (typeof window !== 'undefined') {
+      window.location.hash = page;
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Listen for hash changes (for direct navigation)
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (hash && hash !== currentPage) {
+        setCurrentPage(hash);
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [currentPage]);
 
   // Scroll to top on page change
   useEffect(() => {
@@ -71,20 +101,27 @@ export default function App() {
         return <EstimationPage onNavigate={navigate} />;
       case 'clients':
         return <ClientsOverviewPage onNavigate={navigate} />;
+      case 'habib':
+        return <AdminDashboard onNavigate={navigate} />;
       default:
         return <HomePage onNavigate={navigate} />;
     }
   };
 
+  // Don't show header/footer/chatbot on admin page
+  const isAdminPage = currentPage === 'habib';
+
   return (
-    <div className="min-h-screen bg-white">
-      <Header currentPage={currentPage} onNavigate={navigate} />
-      <main>
-        {renderPage()}
-      </main>
-      <Footer onNavigate={navigate} />
-      <Chatbot />
-    </div>
+    <HelmetProvider>
+      <div className="min-h-screen bg-white">
+        {!isAdminPage && <Header currentPage={currentPage} onNavigate={navigate} />}
+        <main>
+          {renderPage()}
+        </main>
+        {!isAdminPage && <Footer onNavigate={navigate} />}
+        {!isAdminPage && <Chatbot />}
+      </div>
+    </HelmetProvider>
   );
 }
 
@@ -104,5 +141,5 @@ function ComingSoonPage({ title, onNavigate }: { title: string; onNavigate: (pag
       </button>
     </div>
   );
-  
+
 }

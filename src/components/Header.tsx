@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Phone, Mail, Menu, X } from 'lucide-react';
 // @ts-ignore - Vite handles image imports
@@ -14,8 +14,8 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
 
   const navigation = [
     { name: 'Accueil', href: 'home' },
-    { 
-      name: 'Services', 
+    {
+      name: 'Services',
       href: 'services',
       submenu: [
         { name: 'Ravalement Façade', href: 'ravalement-facade' },
@@ -24,8 +24,8 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
         { name: 'Échafaudage', href: 'echafaudage' },
       ]
     },
-    { 
-      name: 'Clients', 
+    {
+      name: 'Clients',
       href: 'clients',
       submenu: [
         { name: 'Particuliers', href: 'particuliers' },
@@ -87,9 +87,8 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
               <div key={item.name} className="relative group">
                 <button
                   onClick={() => onNavigate(item.href)}
-                  className={`text-gray-700 hover:text-blue-900 transition-colors ${
-                    currentPage === item.href ? 'text-blue-900' : ''
-                  }`}
+                  className={`text-gray-700 hover:text-blue-900 transition-colors ${currentPage === item.href ? 'text-blue-900' : ''
+                    }`}
                 >
                   {item.name}
                 </button>

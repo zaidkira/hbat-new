@@ -16,8 +16,8 @@ interface Message {
 export function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { 
-      text: "Bonjour ! Je suis l'assistant virtuel intelligent H-BAT Rénovation. Comment puis-je vous aider aujourd'hui ?", 
+    {
+      text: "Bonjour ! Je suis l'assistant virtuel intelligent H-BAT Rénovation. Comment puis-je vous aider aujourd'hui ?",
       isBot: true,
       timestamp: new Date(),
       id: 'welcome'
@@ -26,7 +26,7 @@ export function Chatbot() {
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  
+
   // Générer un ID unique pour chaque message
   const generateMessageId = () => {
     return `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -59,7 +59,7 @@ export function Chatbot() {
 
   const handleQuickReply = async (action: string) => {
     let botResponse = '';
-    
+
     switch (action) {
       case 'devis':
         botResponse = "📋 Pour obtenir votre devis gratuit :\n\n1️⃣ Estimation instantanée : Utilisez notre calculateur en ligne (redirection dans 2 secondes...)\n2️⃣ Devis personnalisé : Appelez-nous au 01 77 99 72 86 ou 06 05 66 21 58\n3️⃣ Email : contact@hbatrenovation.com\n\n✅ Réponse garantie sous 24h maximum !";
@@ -81,23 +81,23 @@ export function Chatbot() {
         botResponse = "Je suis là pour vous aider. Posez-moi vos questions sur nos services de rénovation !";
     }
 
-    setMessages(prev => [...prev, 
-      { 
-        text: quickReplies.find(r => r.action === action)?.text || '', 
-        isBot: false, 
-        timestamp: new Date(),
-        id: generateMessageId()
-      },
+    setMessages(prev => [...prev,
+    {
+      text: quickReplies.find(r => r.action === action)?.text || '',
+      isBot: false,
+      timestamp: new Date(),
+      id: generateMessageId()
+    },
     ]);
-    
+
     setIsTyping(true);
     await new Promise(resolve => setTimeout(resolve, 800));
     setIsTyping(false);
-    
+
     const botMessageId = generateMessageId();
-    setMessages(prev => [...prev, { 
-      text: botResponse, 
-      isBot: true, 
+    setMessages(prev => [...prev, {
+      text: botResponse,
+      isBot: true,
       timestamp: new Date(),
       id: botMessageId,
       feedback: null
@@ -108,9 +108,9 @@ export function Chatbot() {
     if (!inputValue.trim()) return;
 
     const userMessage = inputValue;
-    setMessages(prev => [...prev, { 
-      text: userMessage, 
-      isBot: false, 
+    setMessages(prev => [...prev, {
+      text: userMessage,
+      isBot: false,
       timestamp: new Date(),
       id: generateMessageId()
     }]);
@@ -119,15 +119,15 @@ export function Chatbot() {
     // Simulation de "l'IA qui réfléchit"
     setIsTyping(true);
     await new Promise(resolve => setTimeout(resolve, 1000));
-    
+
     // Analyse intelligente du message
     const response = await analyzeMessageWithAI(userMessage);
-    
+
     setIsTyping(false);
     const botMessageId = generateMessageId();
-    setMessages(prev => [...prev, { 
-      text: response, 
-      isBot: true, 
+    setMessages(prev => [...prev, {
+      text: response,
+      isBot: true,
       timestamp: new Date(),
       id: botMessageId,
       feedback: null
@@ -142,7 +142,7 @@ export function Chatbot() {
       if (msg.id === messageId) {
         // Si le feedback est déjà donné, ne rien faire
         if (msg.feedback) return msg;
-        
+
         // Sauvegarder le feedback dans localStorage pour analyse
         try {
           const feedbacks = JSON.parse(localStorage.getItem('chatbot-feedbacks') || '[]');
@@ -159,10 +159,10 @@ export function Chatbot() {
 
         // Afficher un message de remerciement
         setTimeout(() => {
-          const thankYouMessage = feedbackType === 'positive' 
+          const thankYouMessage = feedbackType === 'positive'
             ? "Merci pour votre retour positif ! 😊 N'hésitez pas si vous avez d'autres questions."
             : "Merci pour votre retour. Je vais m'améliorer ! 💪 Avez-vous besoin d'aide supplémentaire ?";
-          
+
           setMessages(prev => [...prev, {
             text: thankYouMessage,
             isBot: true,
@@ -230,15 +230,14 @@ export function Chatbot() {
               >
                 <div className="flex flex-col max-w-[80%]">
                   <div
-                    className={`p-3 rounded-lg ${
-                      message.isBot
+                    className={`p-3 rounded-lg ${message.isBot
                         ? 'bg-white text-gray-800 shadow-sm rounded-tl-none'
                         : 'bg-blue-900 text-white rounded-tr-none'
-                    }`}
+                      }`}
                   >
                     <p className="text-sm whitespace-pre-line">{message.text}</p>
                   </div>
-                  
+
                   {/* Feedback buttons UNIQUEMENT pour les messages du bot (jamais pour les messages utilisateur) */}
                   {message.isBot === true && message.id && message.id !== 'welcome' && (
                     <div className="flex items-center gap-2 mt-2 mb-1">
@@ -247,11 +246,10 @@ export function Chatbot() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className={`h-7 px-2 ${
-                            message.feedback === 'positive' 
-                              ? 'bg-green-100 text-green-700 hover:bg-green-200' 
+                          className={`h-7 px-2 ${message.feedback === 'positive'
+                              ? 'bg-green-100 text-green-700 hover:bg-green-200'
                               : 'hover:bg-gray-100'
-                          }`}
+                            }`}
                           onClick={() => handleFeedback(message.id, 'positive')}
                           disabled={!!message.feedback}
                         >
@@ -260,11 +258,10 @@ export function Chatbot() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className={`h-7 px-2 ${
-                            message.feedback === 'negative' 
-                              ? 'bg-red-100 text-red-700 hover:bg-red-200' 
+                          className={`h-7 px-2 ${message.feedback === 'negative'
+                              ? 'bg-red-100 text-red-700 hover:bg-red-200'
                               : 'hover:bg-gray-100'
-                          }`}
+                            }`}
                           onClick={() => handleFeedback(message.id, 'negative')}
                           disabled={!!message.feedback}
                         >
@@ -273,7 +270,7 @@ export function Chatbot() {
                       </div>
                     </div>
                   )}
-                  
+
                   {message.timestamp && (
                     <span className={`text-xs text-gray-400 mt-1 ${message.isBot ? 'text-left' : 'text-right'}`}>
                       {formatTime(message.timestamp)}
@@ -315,7 +312,7 @@ export function Chatbot() {
                 </div>
               </div>
             )}
-            
+
             <div ref={messagesEndRef} />
           </div>
 

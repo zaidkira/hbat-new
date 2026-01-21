@@ -20,7 +20,7 @@ export interface StoredArticle extends NewsArticle {
  */
 export function getAllStoredArticles(): StoredArticle[] {
   if (typeof window === 'undefined') return [];
-  
+
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (!stored) return [];
@@ -45,7 +45,7 @@ export function saveArticle(article: NewsArticle): StoredArticle {
   const allArticles = getAllStoredArticles();
   // Check if article with same ID already exists
   const existingIndex = allArticles.findIndex(a => a.id === article.id);
-  
+
   if (existingIndex >= 0) {
     allArticles[existingIndex] = storedArticle;
   } else {
@@ -89,14 +89,14 @@ export function getArticlesByDate(date: string): StoredArticle[] {
  */
 export function hasPublishedTodayForService(service: string): boolean {
   if (typeof window === 'undefined') return false;
-  
+
   try {
     const serviceDaily = localStorage.getItem(SERVICE_DAILY_KEY);
     if (!serviceDaily) return false;
-    
+
     const data = JSON.parse(serviceDaily);
     const today = new Date().toISOString().split('T')[0];
-    
+
     return data.date === today && data.services && data.services.includes(service);
   } catch (error) {
     console.error('Error checking service publish date:', error);
@@ -109,18 +109,18 @@ export function hasPublishedTodayForService(service: string): boolean {
  */
 export function hasPublishedAllServicesToday(): boolean {
   if (typeof window === 'undefined') return false;
-  
+
   try {
     const serviceDaily = localStorage.getItem(SERVICE_DAILY_KEY);
     if (!serviceDaily) return false;
-    
+
     const data = JSON.parse(serviceDaily);
     const today = new Date().toISOString().split('T')[0];
-    
+
     const requiredServices = ['ravalement', 'peinture', 'isolation', 'echafaudage'];
-    return data.date === today && 
-           data.services && 
-           requiredServices.every(s => data.services.includes(s));
+    return data.date === today &&
+      data.services &&
+      requiredServices.every(s => data.services.includes(s));
   } catch (error) {
     console.error('Error checking all services publish date:', error);
     return false;
@@ -139,24 +139,24 @@ export function hasPublishedToday(): boolean {
  */
 export function markPublishedTodayForService(service: string): void {
   if (typeof window === 'undefined') return;
-  
+
   try {
     const today = new Date().toISOString().split('T')[0];
     const serviceDaily = localStorage.getItem(SERVICE_DAILY_KEY);
-    
+
     let data: { date: string; services: string[] } = { date: today, services: [] };
-    
+
     if (serviceDaily) {
       const parsed = JSON.parse(serviceDaily);
       if (parsed.date === today) {
         data = parsed;
       }
     }
-    
+
     if (!data.services.includes(service)) {
       data.services.push(service);
     }
-    
+
     localStorage.setItem(SERVICE_DAILY_KEY, JSON.stringify(data));
     localStorage.setItem(LAST_PUBLISH_KEY, today);
   } catch (error) {
@@ -178,7 +178,7 @@ export function markPublishedToday(): void {
  */
 export function getLastPublishDate(): string | null {
   if (typeof window === 'undefined') return null;
-  
+
   try {
     return localStorage.getItem(LAST_PUBLISH_KEY);
   } catch (error) {
@@ -193,7 +193,7 @@ export function getRecentArticles(days: number = 30): StoredArticle[] {
   const articles = getAllStoredArticles();
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - days);
-  
+
   return articles.filter(article => {
     const articleDate = new Date(article.date);
     return articleDate >= cutoffDate;
@@ -206,9 +206,9 @@ export function getRecentArticles(days: number = 30): StoredArticle[] {
 export function deleteArticle(id: string): boolean {
   const articles = getAllStoredArticles();
   const filtered = articles.filter(a => a.id !== id);
-  
+
   if (filtered.length === articles.length) return false;
-  
+
   localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
   return true;
 }
@@ -219,11 +219,11 @@ export function deleteArticle(id: string): boolean {
 export function getArticleCountByCategory(): Record<string, number> {
   const articles = getAllStoredArticles();
   const counts: Record<string, number> = {};
-  
+
   articles.forEach(article => {
     counts[article.category] = (counts[article.category] || 0) + 1;
   });
-  
+
   return counts;
 }
 
@@ -232,13 +232,13 @@ export function getArticleCountByCategory(): Record<string, number> {
  */
 export function clearNonServiceArticles(): void {
   if (typeof window === 'undefined') return;
-  
+
   const validServices = ['ravalement', 'peinture', 'isolation', 'echafaudage'];
   const articles = getAllStoredArticles();
-  const filteredArticles = articles.filter(article => 
+  const filteredArticles = articles.filter(article =>
     validServices.includes(article.category)
   );
-  
+
   localStorage.setItem(STORAGE_KEY, JSON.stringify(filteredArticles));
   console.log(`🧹 Nettoyage: ${articles.length - filteredArticles.length} articles supprimés, ${filteredArticles.length} conservés`);
 }
@@ -252,3 +252,101 @@ export function clearAllArticles(): void {
   console.log('🧹 Tous les articles ont été supprimés');
 }
 
+
+const CONTENT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwPwQocRuhbdW08JYqIB4djFEa_NSxiTae7cqagcZ4t0WGxSM5GJOYk8IJiugzbom16Dg/exec';
+
+/**
+ * Fetch news from Google Sheet
+ */
+export async function fetchNews(): Promise<StoredArticle[]> {
+  try {
+    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getNews`);
+    const result = await response.json();
+
+    if (result.success && result.news) {
+      const sheetNews: StoredArticle[] = result.news.map((item: any) => ({
+        id: item.id || `news-${Date.now()}`,
+        title: item.title,
+        description: item.description,
+        category: item.category || 'ravalement',
+        date: item.date,
+        imageUrl: item.image,
+        source: 'Admin',
+        published: true,
+        publishedDate: item.date,
+        createdAt: new Date().toISOString()
+      }));
+
+      // Merge with local storage to keep manually added items if any (optional policy)
+      // For now, let's rely on server as truth for "Admin" source items
+      const currentLocal = getAllStoredArticles();
+      const nonAdminItems = currentLocal.filter(a => a.source !== 'Admin');
+      const newAllItems = [...nonAdminItems, ...sheetNews];
+
+      // Sort
+      newAllItems.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(newAllItems));
+      return newAllItems;
+    }
+    return getAllStoredArticles();
+  } catch (error) {
+    console.error('Error fetching news:', error);
+    return getAllStoredArticles();
+  }
+}
+
+/**
+ * Fetch realisations from Google Sheet
+ */
+export async function fetchRealisations(): Promise<any[]> {
+  try {
+    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getRealisations`);
+    const result = await response.json();
+
+    if (result.success && result.realisations) {
+      const sheetRealisations = result.realisations.map((item: any) => ({
+        id: item.id,
+        title: item.title,
+        location: item.location,
+        image: item.image,
+        date: item.date
+      }));
+
+      localStorage.setItem('hbat-realizations', JSON.stringify(sheetRealisations));
+      return sheetRealisations;
+    }
+    return JSON.parse(localStorage.getItem('hbat-realizations') || '[]');
+  } catch (error) {
+    console.error('Error fetching realisations:', error);
+    return JSON.parse(localStorage.getItem('hbat-realizations') || '[]');
+  }
+}
+
+/**
+ * Fetch actualites from Google Sheet
+ */
+export async function fetchActualites(): Promise<any[]> {
+  try {
+    const response = await fetch(`${CONTENT_SCRIPT_URL}?type=getActualites`);
+    const result = await response.json();
+
+    if (result.success && result.actualites) {
+      const sheetActualites = result.actualites.map((item: any) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        location: item.location,
+        image: item.image,
+        date: item.date
+      }));
+
+      localStorage.setItem('hbat-actualites', JSON.stringify(sheetActualites));
+      return sheetActualites;
+    }
+    return JSON.parse(localStorage.getItem('hbat-actualites') || '[]');
+  } catch (error) {
+    console.error('Error fetching actualites:', error);
+    return JSON.parse(localStorage.getItem('hbat-actualites') || '[]');
+  }
+}
