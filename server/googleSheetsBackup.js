@@ -2,20 +2,55 @@ const { google } = require('googleapis');
 
 const SPREADSHEET_ID = '1stKGtp-uLfV-NHBtACtl3eGLWEOwmZp9U5XwuZDc2l4';
 
-async function getGoogleSheetsClient() {
-  if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) {
-    console.log('Google Sheets backup not configured - GOOGLE_SERVICE_ACCOUNT_KEY not set');
-    return null;
+let connectionSettings = null;
+
+async function getAccessToken() {
+  if (connectionSettings && connectionSettings.settings?.expires_at && new Date(connectionSettings.settings.expires_at).getTime() > Date.now()) {
+    return connectionSettings.settings.access_token;
   }
   
+  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = process.env.REPL_IDENTITY 
+    ? 'repl ' + process.env.REPL_IDENTITY 
+    : process.env.WEB_REPL_RENEWAL 
+    ? 'depl ' + process.env.WEB_REPL_RENEWAL 
+    : null;
+
+  if (!xReplitToken || !hostname) {
+    throw new Error('Replit connector environment not available');
+  }
+
+  const response = await fetch(
+    'https://' + hostname + '/api/v2/connection?include_secrets=true&connector_names=google-sheet',
+    {
+      headers: {
+        'Accept': 'application/json',
+        'X_REPLIT_TOKEN': xReplitToken
+      }
+    }
+  );
+  
+  const data = await response.json();
+  connectionSettings = data.items?.[0];
+
+  const accessToken = connectionSettings?.settings?.access_token || connectionSettings?.settings?.oauth?.credentials?.access_token;
+
+  if (!connectionSettings || !accessToken) {
+    throw new Error('Google Sheet not connected');
+  }
+  return accessToken;
+}
+
+async function getGoogleSheetsClient() {
   try {
-    const credentials = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_KEY);
-    const auth = new google.auth.GoogleAuth({
-      credentials,
-      scopes: ['https://www.googleapis.com/auth/spreadsheets']
+    const accessToken = await getAccessToken();
+
+    const oauth2Client = new google.auth.OAuth2();
+    oauth2Client.setCredentials({
+      access_token: accessToken
     });
-    
-    return google.sheets({ version: 'v4', auth });
+
+    return google.sheets({ version: 'v4', auth: oauth2Client });
   } catch (error) {
     console.error('Error initializing Google Sheets client:', error.message);
     return null;

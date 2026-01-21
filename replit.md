@@ -40,7 +40,7 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
-- `GOOGLE_SERVICE_ACCOUNT_KEY` - Google Service Account JSON for Sheets backup (optional)
+- Google Sheets backup uses Replit's built-in Google Sheets connector (no manual API key needed)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
