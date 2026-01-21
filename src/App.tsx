@@ -102,6 +102,7 @@ export default function App() {
       case 'clients':
         return <ClientsOverviewPage onNavigate={navigate} />;
       case 'habib':
+      case 'admin':
         return <AdminDashboard onNavigate={navigate} />;
       default:
         return <HomePage onNavigate={navigate} />;
@@ -109,7 +110,7 @@ export default function App() {
   };
 
   // Don't show header/footer/chatbot on admin page
-  const isAdminPage = currentPage === 'habib';
+  const isAdminPage = currentPage === 'habib' || currentPage === 'admin';
 
   return (
     <HelmetProvider>

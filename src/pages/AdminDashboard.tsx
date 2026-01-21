@@ -2003,61 +2003,19 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                   </div>
                 </div>
 
-                {/* Google Sheets Configuration */}
+                {/* Database Info */}
                 <div>
                   <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                    <FileSpreadsheet className="w-5 h-5" />
-                    Configuration Google Sheets
+                    <Database className="w-5 h-5" />
+                    Base de données
                   </h3>
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="contact-script-url">URL du Script Contacts (Formulaire)</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="contact-script-url"
-                          value={CONTACTS_SCRIPT_URL}
-                          readOnly
-                          className="font-mono text-xs sm:text-sm flex-1"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            navigator.clipboard.writeText(CONTACTS_SCRIPT_URL);
-                            alert('URL Contacts copiée !');
-                          }}
-                          className="h-10 px-3"
-                        >
-                          Copier
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="content-script-url">URL du Script Contenu (News, Réa, Actu)</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="content-script-url"
-                          value={CONTENT_SCRIPT_URL}
-                          readOnly
-                          className="font-mono text-xs sm:text-sm flex-1"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            navigator.clipboard.writeText(CONTENT_SCRIPT_URL);
-                            alert('URL Contenu copiée !');
-                          }}
-                          className="h-10 px-3"
-                        >
-                          Copier
-                        </Button>
-                      </div>
-                      <p className="text-xs text-green-600 font-medium">
-                        ✅ URL configurée et prête à l'emploi
-                      </p>
-                    </div>
+                  <div className="space-y-2">
+                    <p className="text-sm text-gray-600">
+                      Les données sont stockées dans MongoDB avec sauvegarde automatique vers Google Sheets.
+                    </p>
+                    <p className="text-xs text-green-600 font-medium">
+                      ✅ MongoDB connecté et opérationnel
+                    </p>
                   </div>
                 </div>
 
