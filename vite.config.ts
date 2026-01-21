@@ -55,8 +55,8 @@ export default defineConfig({
       outDir: 'build',
     },
     server: {
-      port: 3000,
-      host: true, // Permet l'accès depuis le réseau local (téléphone, tablette, etc.)
-      open: true,
+      port: 5000,
+      host: '0.0.0.0',
+      allowedHosts: true,
     },
   });
