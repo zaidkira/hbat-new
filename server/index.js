@@ -67,10 +67,21 @@ app.post('/api/contacts', async (req, res) => {
     
     const result = await database.collection('contacts').insertOne(contact);
     
+    // Send automatic confirmation emails
+    let emailStatus = { client: false, admin: false };
+    try {
+      const { sendContactEmails } = require('./emailService');
+      emailStatus = await sendContactEmails({ name, email, phone, clientType, subject, message });
+      console.log('📧 Email status:', emailStatus);
+    } catch (emailError) {
+      console.error('Email sending failed (non-blocking):', emailError.message);
+    }
+    
     res.json({ 
       success: true, 
       message: 'Contact saved successfully',
-      id: result.insertedId
+      id: result.insertedId,
+      emailSent: emailStatus.client
     });
   } catch (error) {
     console.error('Error saving contact:', error);

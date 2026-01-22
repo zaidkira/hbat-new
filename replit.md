@@ -4,6 +4,10 @@
 A French facade renovation company website with contact forms, testimonials, news, realizations gallery, and an admin dashboard.
 
 ## Recent Changes
+- **2026-01-22**: Automatic email confirmation for new contacts
+  - When a new contact submits the form, they receive a confirmation email
+  - Admin also receives notification email with contact details
+  - Uses Gmail integration via Replit connector
 - **2026-01-21**: MongoDB backend with Google Sheets backup
   - **MongoDB** for all data (contacts, realizations, news, actualites, avis)
   - **Google Sheets** for backup only
@@ -47,6 +51,13 @@ A French facade renovation company website with contact forms, testimonials, new
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
 - Google Sheets uses Replit's built-in connector (no manual API key needed)
+- Gmail uses Replit's built-in connector for automatic emails
+
+## Automatic Emails
+When a new contact submits the form:
+1. **Client receives**: Confirmation email thanking them for their request
+2. **Admin receives**: Notification email with all contact details
+- Email service is in `server/emailService.js`
 
 ## Backup System
 - **Automatic**: Daily backup runs every 24 hours
