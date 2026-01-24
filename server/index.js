@@ -568,9 +568,9 @@ app.post('/api/articles-auto/generate', async (req, res) => {
       lastArticleGeneration = new Date();
       res.json({ 
         success: true, 
-        message: 'Article généré avec succès',
-        article: result.article,
-        id: result.id
+        message: `${result.articlesCount} articles générés avec succès`,
+        articlesCount: result.articlesCount,
+        articles: result.articles
       });
     } else {
       res.status(500).json({ success: false, message: result.message });

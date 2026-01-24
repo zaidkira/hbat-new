@@ -77,7 +77,7 @@ When a new contact submits the form:
 - **Other data behavior**: Synced to Google Sheets but stays in MongoDB
 
 ## AI Article Generation (Gemini)
-- **Automatic**: Generates one article per day about service niches
+- **Automatic**: Generates 7 articles per day (one for each service niche)
 - **Service niches**: Ravalement, Isolation ITE, Peinture, Étanchéité, Maçonnerie, Nettoyage, Traitement anti-mousse
 - **Expiration**: Articles automatically deleted after 7 days
 - **Manual generation**: POST to `/api/articles-auto/generate`
