@@ -55,7 +55,8 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ### Google Sheets Backup
 - **Contacts**: Appended to sheet, then deleted from MongoDB
-- **Other data**: Synced to sheet, remains in MongoDB
+- **Avis (Reviews)**: Appended to sheet, then deleted from MongoDB
+- **Other data** (news, realizations, actualites): Synced to sheet, remains in MongoDB
 - Spreadsheet auto-created in your Google Drive
 
 ## Environment Variables

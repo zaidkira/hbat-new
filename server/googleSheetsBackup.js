@@ -148,7 +148,7 @@ async function backupToGoogleSheets(db) {
     ]);
     
     await backupCollection(sheets, spreadsheetId, 'Contacts', contacts, ['Timestamp', 'Name', 'Email', 'Phone', 'ClientType', 'Subject', 'Message', 'Status'], true);
-    await backupCollection(sheets, spreadsheetId, 'Avis_Backup', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status'], false);
+    await backupCollection(sheets, spreadsheetId, 'Avis', avis, ['Timestamp', 'Name', 'Rating', 'Comment', 'Service', 'Location', 'Status'], true);
     await backupCollection(sheets, spreadsheetId, 'News_Backup', news, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl'], false);
     await backupCollection(sheets, spreadsheetId, 'Realizations_Backup', realizations, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl', 'Location'], false);
     await backupCollection(sheets, spreadsheetId, 'Actualites_Backup', actualites, ['Timestamp', 'Title', 'Description', 'Category', 'ImageUrl'], false);
@@ -158,12 +158,18 @@ async function backupToGoogleSheets(db) {
       console.log(`Deleted ${contacts.length} contacts from MongoDB after backup`);
     }
     
+    if (avis.length > 0) {
+      await db.collection('avis').deleteMany({});
+      console.log(`Deleted ${avis.length} avis from MongoDB after backup`);
+    }
+    
     console.log('Google Sheets backup completed successfully');
     return { 
       success: true, 
-      message: `Backup terminé. ${contacts.length} contacts transférés vers Google Sheets et supprimés de MongoDB.`,
+      message: `Backup terminé. ${contacts.length} contacts et ${avis.length} avis transférés vers Google Sheets et supprimés de MongoDB.`,
       spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + spreadsheetId,
-      contactsTransferred: contacts.length
+      contactsTransferred: contacts.length,
+      avisTransferred: avis.length
     };
   } catch (error) {
     console.error('Google Sheets backup error:', error.message);
