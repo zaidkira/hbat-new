@@ -61,6 +61,7 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
+- `GEMINI_API_KEY` - Your personal Gemini API key for article generation
 - Google Sheets uses Replit's built-in connector (no manual API key needed)
 - Gmail uses Replit's built-in connector for automatic emails
 
@@ -82,7 +83,7 @@ When a new contact submits the form:
 - **Expiration**: Articles automatically deleted after 7 days
 - **Manual generation**: POST to `/api/articles-auto/generate`
 - **View articles**: GET `/api/articles-auto`
-- Uses Replit AI Integrations (no API key needed, billed to your Replit credits)
+- Uses your personal Gemini API key (GEMINI_API_KEY)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
