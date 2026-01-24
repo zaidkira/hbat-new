@@ -65,7 +65,7 @@ Réponds UNIQUEMENT avec le JSON, sans texte avant ou après.`;
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-pro",
+      model: "gemini-2.0-flash",
       contents: prompt,
     });
 
