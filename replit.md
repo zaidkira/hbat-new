@@ -48,7 +48,7 @@ A French facade renovation company website with contact forms, testimonials, new
 ### Database Collections (MongoDB)
 - `contacts` - Contact form submissions (deleted after backup)
 - `avis` - Customer testimonials
-- `news` - News articles
+- `news` - News articles (auto-deleted after 7 days)
 - `realizations` - Project portfolio
 - `actualites` - Company updates
 - `articles_auto` - AI-generated articles (auto-deleted after 7 days)

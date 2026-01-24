@@ -486,12 +486,27 @@ function startScheduledBackups() {
   console.log('Scheduled daily backup enabled');
 }
 
+async function cleanupExpiredNews(database) {
+  try {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const result = await database.collection('news').deleteMany({
+      createdAt: { $lt: sevenDaysAgo }
+    });
+    if (result.deletedCount > 0) {
+      console.log(`🗑️ Deleted ${result.deletedCount} news articles older than 7 days`);
+    }
+  } catch (error) {
+    console.error('Error cleaning up expired news:', error.message);
+  }
+}
+
 async function runArticleGeneration() {
   try {
     const database = await connectDB();
     const { generateDailyArticle, cleanupExpiredArticles } = require('./articleGenerator');
     
     await cleanupExpiredArticles(database);
+    await cleanupExpiredNews(database);
     
     const result = await generateDailyArticle(database);
     if (result.success) {
