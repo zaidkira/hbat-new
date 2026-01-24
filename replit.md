@@ -4,6 +4,11 @@
 A French facade renovation company website with contact forms, testimonials, news, realizations gallery, and an admin dashboard.
 
 ## Recent Changes
+- **2026-01-24**: Automatic daily article generation with Gemini AI
+  - Generates one article per day about different service niches
+  - Articles cover: ravalement, isolation, peinture, étanchéité, maçonnerie, nettoyage, traitement
+  - Articles automatically deleted after 7 days
+  - Uses Replit AI Integrations (no API key needed, billed to credits)
 - **2026-01-22**: Automatic email confirmation for new contacts
   - When a new contact submits the form, they receive a confirmation email
   - Admin also receives notification email with contact details
@@ -32,6 +37,10 @@ A French facade renovation company website with contact forms, testimonials, new
 - `GET/POST/PUT/DELETE /api/news` - News articles (MongoDB)
 - `GET/POST/PUT/DELETE /api/realizations` - Project realizations (MongoDB)
 - `GET/POST/PUT/DELETE /api/actualites` - Updates/announcements (MongoDB)
+- `GET /api/articles-auto` - Auto-generated articles (Gemini AI)
+- `POST /api/articles-auto/generate` - Manually generate an article
+- `DELETE /api/articles-auto/:id` - Delete an auto-generated article
+- `GET /api/articles-auto/status` - Check article generation status
 - `POST /api/admin/login` - Admin authentication
 - `GET /api/backup/export` - Export all data as JSON
 - `POST /api/backup/google-sheets` - Sync data to Google Sheets
@@ -42,6 +51,7 @@ A French facade renovation company website with contact forms, testimonials, new
 - `news` - News articles
 - `realizations` - Project portfolio
 - `actualites` - Company updates
+- `articles_auto` - AI-generated articles (auto-deleted after 7 days)
 
 ### Google Sheets Backup
 - **Contacts**: Appended to sheet, then deleted from MongoDB
@@ -64,6 +74,14 @@ When a new contact submits the form:
 - **Manual**: Use the "Sauvegarder maintenant" button in admin dashboard
 - **Contacts behavior**: After backup, contacts are moved to Google Sheets and deleted from MongoDB
 - **Other data behavior**: Synced to Google Sheets but stays in MongoDB
+
+## AI Article Generation (Gemini)
+- **Automatic**: Generates one article per day about service niches
+- **Service niches**: Ravalement, Isolation ITE, Peinture, Étanchéité, Maçonnerie, Nettoyage, Traitement anti-mousse
+- **Expiration**: Articles automatically deleted after 7 days
+- **Manual generation**: POST to `/api/articles-auto/generate`
+- **View articles**: GET `/api/articles-auto`
+- Uses Replit AI Integrations (no API key needed, billed to your Replit credits)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
