@@ -613,7 +613,6 @@ app.listen(PORT, '0.0.0.0', () => {
     await database.collection('articles_auto').createIndex({ expiresAt: 1 });
     
     startScheduledBackups();
-    startArticleGeneration();
   }).catch(err => {
     console.error('MongoDB connection failed, will retry on requests:', err.message);
   });

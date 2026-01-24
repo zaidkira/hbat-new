@@ -4,11 +4,9 @@
 A French facade renovation company website with contact forms, testimonials, news, realizations gallery, and an admin dashboard.
 
 ## Recent Changes
-- **2026-01-24**: Automatic daily article generation with Gemini AI
-  - Generates one article per day about different service niches
-  - Articles cover: ravalement, isolation, peinture, étanchéité, maçonnerie, nettoyage, traitement
-  - Articles automatically deleted after 7 days
-  - Uses Replit AI Integrations (no API key needed, billed to credits)
+- **2026-01-24**: Switched to new MongoDB database, disabled Gemini AI article generation
+  - News articles are now managed manually by admin only
+  - No automatic article generation
 - **2026-01-22**: Automatic email confirmation for new contacts
   - When a new contact submits the form, they receive a confirmation email
   - Admin also receives notification email with contact details
@@ -61,7 +59,6 @@ A French facade renovation company website with contact forms, testimonials, new
 
 ## Environment Variables
 - `MONGODB_URI` - MongoDB connection string (required)
-- `GEMINI_API_KEY` - Your personal Gemini API key for article generation
 - Google Sheets uses Replit's built-in connector (no manual API key needed)
 - Gmail uses Replit's built-in connector for automatic emails
 
@@ -76,14 +73,6 @@ When a new contact submits the form:
 - **Manual**: Use the "Sauvegarder maintenant" button in admin dashboard
 - **Contacts behavior**: After backup, contacts are moved to Google Sheets and deleted from MongoDB
 - **Other data behavior**: Synced to Google Sheets but stays in MongoDB
-
-## AI Article Generation (Gemini)
-- **Automatic**: Generates 7 articles per day (one for each service niche)
-- **Service niches**: Ravalement, Isolation ITE, Peinture, Étanchéité, Maçonnerie, Nettoyage, Traitement anti-mousse
-- **Expiration**: Articles automatically deleted after 7 days
-- **Manual generation**: POST to `/api/articles-auto/generate`
-- **View articles**: GET `/api/articles-auto`
-- Uses your personal Gemini API key (GEMINI_API_KEY)
 
 ## MongoDB Atlas Setup
 To connect MongoDB Atlas from Replit:
