@@ -21,7 +21,9 @@ async function connectDB() {
       serverSelectionTimeoutMS: 30000,
       connectTimeoutMS: 30000,
       retryWrites: true,
-      w: 'majority'
+      w: 'majority',
+      tls: true,
+      tlsAllowInvalidCertificates: false
     });
     await client.connect();
     db = client.db(DB_NAME);
